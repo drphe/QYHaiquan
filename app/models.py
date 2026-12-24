@@ -74,6 +74,7 @@ class DmThuoc(Base):
     nuoc_sx = Column(String(100), default="")
     lo_sx = Column(String(100), default="")
     han_sd = Column(String(50), default="")
+    ngay_nhap = Column(String(20), default="")
 
 class DmIcd(Base):
     __tablename__ = "dm_icd"
@@ -126,6 +127,12 @@ class KcbDotKham(Base):
     __tablename__ = "kcb_dot_kham"
     id = Column(Integer, primary_key=True, index=True)
     ngay_kham = Column(String(20), nullable=False, index=True)
+    gio_kham = Column(String(10), default="")
+    cap_bac = Column(String(50), default="")
+    chuc_vu = Column(String(100), default="")
+    trieu_chung = Column(Text, default="")
+    ten_icd = Column(String(255), default="")
+    is_locked = Column(Boolean, default=False)
     ho_ten_bn = Column(String(255), nullable=False)
     nam_sinh = Column(String(20), default="")
     gioi_tinh = Column(String(20), default="Nam")

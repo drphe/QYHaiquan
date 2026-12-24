@@ -2,31 +2,30 @@
 {% block content %}
 <div class="card">
   <div class="tabs">
-    <button class="tab-btn active" onclick="openTab('kho', this)">Danh mục Kho</button>
-    <button class="tab-btn" onclick="openTab('dvkt', this)">Danh mục Dịch vụ kỹ thuật (DVKT)</button>
-    <button class="tab-btn" onclick="openTab('noidk', this)">Nơi đăng ký KCB ban đầu</button>
+    <button class="tab-btn active" onclick="openTab('kho', this)">Kho</button>
+    <button class="tab-btn" onclick="openTab('dvkt', this)">DVKT</button>
+    <button class="tab-btn" onclick="openTab('noidk', this)">Nơi ĐK KCB</button>
+    <button class="tab-btn" onclick="openTab('icd', this)">Mã ICD</button>
   </div>
 
   <!-- TAB KHO -->
   <div id="kho" class="tab-pane active">
-    <div style="display:flex; gap:8px; margin-bottom:10px; align-items:center;">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center;">
       <input id="kho_q" placeholder="Tìm mã / tên kho..." oninput="loadKho()">
-      <button class="btn btn-secondary" onclick="alert('Hỗ trợ nhập Excel kèm popup xem trước (sẽ gắn xlsx.full.min.js)')">Nhập Excel</button>
-      <button class="btn btn-secondary" onclick="window.print()">Xuất Excel / In</button>
+      <button class="btn btn-secondary" onclick="triggerImport('kho')">📥 Nhập Excel</button>
+      <button class="btn btn-secondary" onclick="window.location='/api/dm/kho/export?q='+encodeURIComponent(document.getElementById('kho_q').value)">📤 Xuất Excel</button>
     </div>
     <table>
       <thead>
-        <tr>
-          <th>Mã kho</th><th>Tên kho</th><th>Địa chỉ</th><th>Kho tổng</th><th>Lý do</th><th>Sử dụng</th><th>Thao tác</th>
-        </tr>
+        <tr><th>Mã kho</th><th>Tên kho</th><th>Địa chỉ</th><th>Kho tổng</th><th>Lý do</th><th>Sử dụng</th><th style="width:130px;">Thao tác</th></tr>
         <tr style="background:#e0f2fe;">
           <td><input id="kho_ma" style="width:90px;" placeholder="K2, K3..."></td>
           <td><input id="kho_ten" style="width:100%;" placeholder="Tên kho"></td>
-          <td><input id="kho_dc" style="width:100%;" placeholder="VD: Nhà máy X56"></td>
+          <td><input id="kho_dc" style="width:100%;" placeholder="Địa chỉ"></td>
           <td style="text-align:center;"><input type="checkbox" id="kho_tong"></td>
           <td><input id="kho_lydo" style="width:100%;"></td>
           <td style="text-align:center;"><input type="checkbox" id="kho_active" checked></td>
-          <td><input type="hidden" id="kho_id"><button class="btn" onclick="saveKho()" id="btn_kho_save">Thêm</button></td>
+          <td><input type="hidden" id="kho_id"><button class="btn btn-success" onclick="saveKho()" id="btn_kho_save">Thêm</button></td>
         </tr>
       </thead>
       <tbody id="kho_tbody"></tbody>
@@ -41,59 +40,96 @@
         <option value="active">Đang sử dụng</option>
         <option value="inactive">Không sử dụng</option>
       </select>
-      <input id="dv_ngay" type="date" title="Ngày áp dụng">
       <input id="dv_ma" placeholder="Tìm Mã / Tên DVKT...">
       <input id="dv_phong" placeholder="Phòng thực hiện...">
-      <button class="btn" onclick="loadDvkt()">Tìm kiếm</button>
-      <button class="btn btn-secondary" onclick="window.print()">Xuất Excel</button>
+      <button class="btn" onclick="loadDvkt()">🔍 Tìm kiếm</button>
+      <button class="btn btn-secondary" onclick="triggerImport('dvkt')">📥 Nhập Excel</button>
+      <button class="btn btn-secondary" onclick="window.location='/api/dm/dvkt/export?status='+document.getElementById('dv_status').value+'&ma='+encodeURIComponent(document.getElementById('dv_ma').value)+'&phong='+encodeURIComponent(document.getElementById('dv_phong').value)">📤 Xuất Excel</button>
     </div>
-    <table>
-      <thead>
-        <tr>
-          <th>STT</th><th>Ngày áp dụng</th><th>Sử dụng</th><th>Khoa/Nhóm</th><th>Mã DVKT</th><th>Tên DVKT</th>
-          <th>Phòng TH</th><th>Tên bảo hiểm</th><th>Đơn giá</th><th>ĐVT</th><th>Nhóm BV</th><th>ID / Thao tác</th>
-        </tr>
-        <tr style="background:#e0f2fe;">
-          <td>+</td>
-          <td><input id="d_ngay" type="date" style="width:120px;"></td>
-          <td style="text-align:center;"><input id="d_active" type="checkbox" checked></td>
-          <td><input id="d_khoa" style="width:90px;"></td>
-          <td><input id="d_ma" style="width:80px;"></td>
-          <td><input id="d_ten" style="width:150px;"></td>
-          <td><input id="d_phong" style="width:100px;"></td>
-          <td><input id="d_bh" style="width:120px;"></td>
-          <td><input id="d_gia" type="number" style="width:80px;"></td>
-          <td><input id="d_dvt" style="width:55px;" value="Lần"></td>
-          <td><input id="d_nhom" style="width:90px;"></td>
-          <td><input type="hidden" id="d_id"><button class="btn" onclick="saveDvkt()">Lưu</button></td>
-        </tr>
-      </thead>
-      <tbody id="dvkt_tbody"></tbody>
-    </table>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>Mã DVKT</th><th>Tên DVKT</th><th>Khoa/Nhóm</th><th>Phòng TH</th><th>Đơn giá</th><th>ĐVT</th><th>SD</th><th style="width:130px;">Thao tác</th></tr>
+          <tr style="background:#e0f2fe;">
+            <td><input id="f_dv_ma" style="width:90px;"></td>
+            <td><input id="f_dv_ten" style="width:100%;"></td>
+            <td><input id="f_dv_khoa" style="width:100px;"></td>
+            <td><input id="f_dv_phong" style="width:100px;"></td>
+            <td><input id="f_dv_gia" type="number" style="width:90px;"></td>
+            <td><input id="f_dv_dvt" value="Lần" style="width:60px;"></td>
+            <td style="text-align:center;"><input type="checkbox" id="f_dv_active" checked></td>
+            <td><input type="hidden" id="f_dv_id"><button class="btn btn-success" onclick="saveDvkt()" id="btn_dv_save">Thêm</button></td>
+          </tr>
+        </thead>
+        <tbody id="dv_tbody"></tbody>
+      </table>
+    </div>
   </div>
 
   <!-- TAB NƠI ĐK KCB -->
   <div id="noidk" class="tab-pane">
-    <div style="display:flex; gap:8px; margin-bottom:10px;">
-      <input id="nd_q" placeholder="Tìm mã hoặc tên nơi ĐK KCB..." oninput="loadNoiDk()" style="width:300px;">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center;">
+      <input id="nd_q" placeholder="Tìm mã / tên nơi ĐK KCB..." oninput="loadNoiDk()">
+      <button class="btn btn-secondary" onclick="triggerImport('noidk')">📥 Nhập Excel</button>
+      <button class="btn btn-secondary" onclick="window.location='/api/dm/noidk/export?q='+encodeURIComponent(document.getElementById('nd_q').value)">📤 Xuất Excel</button>
     </div>
     <table>
       <thead>
-        <tr><th>STT</th><th>Mã nơi đăng ký</th><th>Tên nơi đăng ký</th><th>Đúng tuyến</th><th>Thao tác</th></tr>
+        <tr><th style="width:120px;">Mã nơi ĐK</th><th>Tên nơi ĐK KCB ban đầu</th><th style="width:100px;">Đúng tuyến</th><th style="width:130px;">Thao tác</th></tr>
         <tr style="background:#e0f2fe;">
-          <td>+</td>
-          <td><input id="nd_ma" placeholder="Mã KCB"></td>
-          <td><input id="nd_ten" style="width:100%;" placeholder="Tên bệnh viện / cơ sở KCB"></td>
-          <td style="text-align:center;"><input id="nd_tuyen" type="checkbox" checked></td>
-          <td><input type="hidden" id="nd_id"><button class="btn" onclick="saveNoiDk()">Thêm / Lưu</button></td>
+          <td><input id="nd_ma" style="width:100%;"></td>
+          <td><input id="nd_ten" style="width:100%;"></td>
+          <td style="text-align:center;"><input type="checkbox" id="nd_dt" checked></td>
+          <td><input type="hidden" id="nd_id"><button class="btn btn-success" onclick="saveNoiDk()" id="btn_nd_save">Thêm</button></td>
         </tr>
       </thead>
-      <tbody id="noidk_tbody"></tbody>
+      <tbody id="nd_tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- TAB MÃ ICD -->
+  <div id="icd" class="tab-pane">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center;">
+      <input id="icd_q" placeholder="Tìm mã / tên bệnh ICD..." oninput="loadIcd()">
+      <button class="btn btn-secondary" onclick="triggerImport('icd')">📥 Nhập Excel</button>
+      <button class="btn btn-secondary" onclick="window.location='/api/dm/icd/export?q='+encodeURIComponent(document.getElementById('icd_q').value)">📤 Xuất Excel</button>
+    </div>
+    <table>
+      <thead>
+        <tr><th style="width:60px;">STT</th><th style="width:120px;">Mã</th><th>Tên bệnh</th><th style="width:130px;">Thao tác</th></tr>
+        <tr style="background:#e0f2fe;">
+          <td></td>
+          <td><input id="f_icd_ma" style="width:100%;" placeholder="VD: J00"></td>
+          <td><input id="f_icd_ten" style="width:100%;" placeholder="Nhập tên bệnh..."></td>
+          <td><input type="hidden" id="f_icd_id"><button class="btn btn-success" onclick="saveIcd()" id="btn_icd_save">Thêm</button></td>
+        </tr>
+      </thead>
+      <tbody id="icd_tbody"></tbody>
     </table>
   </div>
 </div>
 
+<input type="file" id="importInput" accept=".xlsx" style="display:none;" onchange="handleImportFile(this)">
+
+<!-- POPUP XEM TRƯỚC KHI NHẬP EXCEL -->
+<div id="previewModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:999; align-items:center; justify-content:center;">
+  <div style="background:#fff; width:90%; max-width:900px; max-height:85vh; display:flex; flex-direction:column; border-radius:4px; padding:16px; box-shadow:0 10px 30px rgba(0,0,0,0.25);">
+    <h3 style="margin:0 0 8px 0; color:#0c4a6e;">XEM TRƯỚC DỮ LIỆU NHẬP EXCEL</h3>
+    <p style="margin:0 0 8px 0; font-size:12.5px; color:#475569;">Các dòng <span style="color:#dc2626;font-weight:600;">màu đỏ (trùng)</span> được bỏ chọn mặc định. Tick chọn nếu muốn <b>ghi đè</b>.</p>
+    <div style="overflow:auto; flex:1; border:1px solid #cbd5e1;">
+      <table style="margin-top:0;"><thead id="pv_head"></thead><tbody id="pv_body"></tbody></table>
+    </div>
+    <div style="margin-top:12px; display:flex; justify-content:flex-end; gap:8px;">
+      <button class="btn btn-secondary" onclick="closePreview()">Hủy</button>
+      <button class="btn btn-success" onclick="confirmImport()">💾 Xác nhận nhập</button>
+    </div>
+  </div>
+</div>
+
 <script>
+let importTarget = '';
+let previewItems = [];
+
 function openTab(id, btn) {
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -101,21 +137,95 @@ function openTab(id, btn) {
   btn.classList.add('active');
 }
 
+function triggerImport(target) {
+  importTarget = target;
+  document.getElementById('importInput').click();
+}
+
+async function handleImportFile(input) {
+  if (!input.files || !input.files[0]) return;
+  const fd = new FormData();
+  fd.append('file', input.files[0]);
+  const res = await fetch(`/api/dm/${importTarget}/import-preview`, { method: 'POST', body: fd });
+  input.value = '';
+  if (!res.ok) { alert('Lỗi đọc file Excel!'); return; }
+  const data = await res.json();
+  previewItems = data.items || [];
+  renderPreview();
+  document.getElementById('previewModal').style.display = 'flex';
+}
+
+function renderPreview() {
+  const head = document.getElementById('pv_head');
+  const body = document.getElementById('pv_body');
+  if (importTarget === 'kho') {
+    head.innerHTML = '<tr><th style="width:45px;">Chọn</th><th>Mã kho</th><th>Tên kho</th><th>Địa chỉ</th><th>Trạng thái</th></tr>';
+    body.innerHTML = previewItems.map((x, i) => `
+      <tr style="${x.is_dup ? 'background:#fee2e2;' : ''}">
+        <td style="text-align:center;"><input type="checkbox" class="pv-chk" data-idx="${i}" ${x.is_dup ? '' : 'checked'}></td>
+        <td>${x.ma_kho}</td><td>${x.ten_kho}</td><td>${x.dia_chi}</td>
+        <td>${x.is_dup ? '<b style="color:#dc2626;">Trùng (ghi đè?)</b>' : '<span style="color:#16a34a;">Mới</span>'}</td>
+      </tr>`).join('');
+  } else if (importTarget === 'dvkt') {
+    head.innerHTML = '<tr><th style="width:45px;">Chọn</th><th>Mã DVKT</th><th>Tên DVKT</th><th>Đơn giá</th><th>Trạng thái</th></tr>';
+    body.innerHTML = previewItems.map((x, i) => `
+      <tr style="${x.is_dup ? 'background:#fee2e2;' : ''}">
+        <td style="text-align:center;"><input type="checkbox" class="pv-chk" data-idx="${i}" ${x.is_dup ? '' : 'checked'}></td>
+        <td>${x.ma_dvkt}</td><td>${x.ten_dvkt}</td><td>${x.don_gia}</td>
+        <td>${x.is_dup ? '<b style="color:#dc2626;">Trùng (ghi đè?)</b>' : '<span style="color:#16a34a;">Mới</span>'}</td>
+      </tr>`).join('');
+  } else if (importTarget === 'noidk') {
+    head.innerHTML = '<tr><th style="width:45px;">Chọn</th><th>Mã nơi ĐK</th><th>Tên nơi ĐK KCB</th><th>Trạng thái</th></tr>';
+    body.innerHTML = previewItems.map((x, i) => `
+      <tr style="${x.is_dup ? 'background:#fee2e2;' : ''}">
+        <td style="text-align:center;"><input type="checkbox" class="pv-chk" data-idx="${i}" ${x.is_dup ? '' : 'checked'}></td>
+        <td>${x.ma_noi_dk}</td><td>${x.ten_noi_dk}</td>
+        <td>${x.is_dup ? '<b style="color:#dc2626;">Trùng (ghi đè?)</b>' : '<span style="color:#16a34a;">Mới</span>'}</td>
+      </tr>`).join('');
+  } else if (importTarget === 'icd') {
+    head.innerHTML = '<tr><th style="width:45px;">Chọn</th><th>Mã ICD</th><th>Tên bệnh</th><th>Trạng thái</th></tr>';
+    body.innerHTML = previewItems.map((x, i) => `
+      <tr style="${x.is_dup ? 'background:#fee2e2;' : ''}">
+        <td style="text-align:center;"><input type="checkbox" class="pv-chk" data-idx="${i}" ${x.is_dup ? '' : 'checked'}></td>
+        <td>${x.ma_icd}</td><td>${x.ten_icd}</td>
+        <td>${x.is_dup ? '<b style="color:#dc2626;">Trùng (ghi đè?)</b>' : '<span style="color:#16a34a;">Mới</span>'}</td>
+      </tr>`).join('');
+  }
+}
+
+function closePreview() { document.getElementById('previewModal').style.display = 'none'; }
+
+async function confirmImport() {
+  const selected = [];
+  document.querySelectorAll('.pv-chk:checked').forEach(ch => selected.push(previewItems[parseInt(ch.dataset.idx)]));
+  if (!selected.length) { alert('Chưa chọn dòng nào để nhập!'); return; }
+  const res = await fetch(`/api/dm/${importTarget}/import-confirm`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ items: selected })
+  });
+  const data = await res.json();
+  closePreview();
+  alert(`Đã nhập/cập nhật ${data.count} dòng!`);
+  if (importTarget === 'kho') loadKho();
+  if (importTarget === 'dvkt') loadDvkt();
+  if (importTarget === 'noidk') loadNoiDk();
+  if (importTarget === 'icd') loadIcd();
+}
+
+// KHO
 async function loadKho() {
   const q = document.getElementById('kho_q').value;
   const rows = await fetch('/api/dm/kho?q=' + encodeURIComponent(q)).then(r => r.json());
   document.getElementById('kho_tbody').innerHTML = rows.map(r => `
     <tr>
       <td>${r.ma_kho}</td><td>${r.ten_kho}</td><td>${r.dia_chi}</td>
-      <td style="text-align:center;"><input type="checkbox" ${r.is_kho_tong?'checked':''} disabled></td>
-      <td>${r.ly_do}</td>
-      <td style="text-align:center;"><input type="checkbox" ${r.is_active?'checked':''} disabled></td>
+      <td style="text-align:center;">${r.is_kho_tong ? '✔' : ''}</td>
+      <td>${r.ly_do}</td><td style="text-align:center;">${r.is_active ? '✔' : ''}</td>
       <td>
         <button class="btn btn-secondary" onclick='editKho(${JSON.stringify(r)})'>Sửa</button>
         <button class="btn btn-danger" onclick="delKho(${r.id})">Xóa</button>
       </td>
-    </tr>
-  `).join('');
+    </tr>`).join('');
 }
 function editKho(r) {
   document.getElementById('kho_id').value = r.id;
@@ -125,22 +235,18 @@ function editKho(r) {
   document.getElementById('kho_tong').checked = r.is_kho_tong;
   document.getElementById('kho_lydo').value = r.ly_do;
   document.getElementById('kho_active').checked = r.is_active;
-  document.getElementById('btn_kho_save').innerText = 'Lưu sửa';
+  document.getElementById('btn_kho_save').innerText = 'Lưu';
 }
 async function saveKho() {
-  const id = document.getElementById('kho_id').value;
-  await fetch('/api/dm/kho', {
-    method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({
-      id: id ? parseInt(id) : null,
-      ma_kho: document.getElementById('kho_ma').value,
-      ten_kho: document.getElementById('kho_ten').value,
-      dia_chi: document.getElementById('kho_dc').value,
-      is_kho_tong: document.getElementById('kho_tong').checked,
-      ly_do: document.getElementById('kho_lydo').value,
-      is_active: document.getElementById('kho_active').checked
-    })
-  });
+  await fetch('/api/dm/kho', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+    id: document.getElementById('kho_id').value || null,
+    ma_kho: document.getElementById('kho_ma').value,
+    ten_kho: document.getElementById('kho_ten').value,
+    dia_chi: document.getElementById('kho_dc').value,
+    is_kho_tong: document.getElementById('kho_tong').checked,
+    ly_do: document.getElementById('kho_lydo').value,
+    is_active: document.getElementById('kho_active').checked,
+  })});
   document.getElementById('kho_id').value = '';
   document.getElementById('kho_ma').value = '';
   document.getElementById('kho_ten').value = '';
@@ -149,57 +255,125 @@ async function saveKho() {
   document.getElementById('btn_kho_save').innerText = 'Thêm';
   loadKho();
 }
-async function delKho(id) { if(confirm('Xóa kho này?')){ await fetch('/api/dm/kho/'+id,{method:'DELETE'}); loadKho(); } }
+async function delKho(id) { if(confirm('Xóa kho này?')) { await fetch('/api/dm/kho/'+id, {method:'DELETE'}); loadKho(); } }
 
+// DVKT
 async function loadDvkt() {
-  const url = `/api/dm/dvkt?status=${dv_status.value}&ngay=${dv_ngay.value}&ma=${encodeURIComponent(dv_ma.value)}&phong=${encodeURIComponent(dv_phong.value)}`;
-  const rows = await fetch(url).then(r => r.json());
-  dvkt_tbody.innerHTML = rows.map((r, i) => `
+  const st = document.getElementById('dv_status').value;
+  const ma = document.getElementById('dv_ma').value;
+  const ph = document.getElementById('dv_phong').value;
+  const rows = await fetch(`/api/dm/dvkt?status=${st}&ma=${encodeURIComponent(ma)}&phong=${encodeURIComponent(ph)}`).then(r => r.json());
+  document.getElementById('dv_tbody').innerHTML = rows.map(r => `
     <tr>
-      <td>${i+1}</td><td>${r.ngay_ap_dung}</td>
-      <td style="text-align:center;"><input type="checkbox" ${r.is_active?'checked':''} disabled></td>
-      <td>${r.khoa_nhom}</td><td>${r.ma_dvkt}</td><td>${r.ten_dvkt}</td>
-      <td>${r.phong_thuc_hien}</td><td>${r.ten_bao_hiem}</td>
-      <td style="text-align:right;">${Number(r.don_gia).toLocaleString('vi-VN')}</td>
-      <td>${r.dvt}</td><td>${r.nhom_bv}</td>
-      <td>#${r.id} <button class="btn btn-danger" onclick="delDvkt(${r.id})">X</button></td>
-    </tr>
-  `).join('');
+      <td>${r.ma_dvkt}</td><td>${r.ten_dvkt}</td><td>${r.khoa_nhom}</td><td>${r.phong_thuc_hien}</td>
+      <td style="text-align:right;">${Number(r.don_gia||0).toLocaleString()}</td><td>${r.dvt}</td>
+      <td style="text-align:center;">${r.is_active ? '✔' : ''}</td>
+      <td>
+        <button class="btn btn-secondary" onclick='editDvkt(${JSON.stringify(r)})'>Sửa</button>
+        <button class="btn btn-danger" onclick="delDvkt(${r.id})">Xóa</button>
+      </td>
+    </tr>`).join('');
+}
+function editDvkt(r) {
+  document.getElementById('f_dv_id').value = r.id;
+  document.getElementById('f_dv_ma').value = r.ma_dvkt;
+  document.getElementById('f_dv_ten').value = r.ten_dvkt;
+  document.getElementById('f_dv_khoa').value = r.khoa_nhom;
+  document.getElementById('f_dv_phong').value = r.phong_thuc_hien;
+  document.getElementById('f_dv_gia').value = r.don_gia;
+  document.getElementById('f_dv_dvt').value = r.dvt;
+  document.getElementById('f_dv_active').checked = r.is_active;
+  document.getElementById('btn_dv_save').innerText = 'Lưu';
 }
 async function saveDvkt() {
-  await fetch('/api/dm/dvkt', {
-    method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({
-      ngay_ap_dung: d_ngay.value, is_active: d_active.checked, khoa_nhom: d_khoa.value,
-      ma_dvkt: d_ma.value, ten_dvkt: d_ten.value, phong_thuc_hien: d_phong.value,
-      ten_bao_hiem: d_bh.value, don_gia: d_gia.value, dvt: d_dvt.value, nhom_bv: d_nhom.value
-    })
-  });
-  d_ma.value = ''; d_ten.value = ''; d_gia.value = '';
+  await fetch('/api/dm/dvkt', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+    id: document.getElementById('f_dv_id').value || null,
+    ma_dvkt: document.getElementById('f_dv_ma').value,
+    ten_dvkt: document.getElementById('f_dv_ten').value,
+    khoa_nhom: document.getElementById('f_dv_khoa').value,
+    phong_thuc_hien: document.getElementById('f_dv_phong').value,
+    don_gia: document.getElementById('f_dv_gia').value,
+    dvt: document.getElementById('f_dv_dvt').value,
+    is_active: document.getElementById('f_dv_active').checked,
+  })});
+  document.getElementById('f_dv_id').value = '';
+  document.getElementById('f_dv_ma').value = '';
+  document.getElementById('f_dv_ten').value = '';
+  document.getElementById('btn_dv_save').innerText = 'Thêm';
   loadDvkt();
 }
-async function delDvkt(id) { if(confirm('Xóa DVKT?')){ await fetch('/api/dm/dvkt/'+id,{method:'DELETE'}); loadDvkt(); } }
+async function delDvkt(id) { if(confirm('Xóa DVKT này?')) { await fetch('/api/dm/dvkt/'+id, {method:'DELETE'}); loadDvkt(); } }
 
+// NƠI ĐK KCB
 async function loadNoiDk() {
-  const rows = await fetch('/api/dm/noidk?q=' + encodeURIComponent(nd_q.value)).then(r => r.json());
-  noidk_tbody.innerHTML = rows.map((r, i) => `
+  const q = document.getElementById('nd_q').value;
+  const rows = await fetch('/api/dm/noidk?q=' + encodeURIComponent(q)).then(r => r.json());
+  document.getElementById('nd_tbody').innerHTML = rows.map(r => `
     <tr>
-      <td>${i+1}</td><td>${r.ma_noi_dk}</td><td>${r.ten_noi_dk}</td>
-      <td style="text-align:center;"><input type="checkbox" ${r.is_dung_tuyen?'checked':''} disabled></td>
-      <td><button class="btn btn-danger" onclick="delNoiDk(${r.id})">Xóa</button></td>
-    </tr>
-  `).join('');
+      <td>${r.ma_noi_dk}</td><td>${r.ten_noi_dk}</td>
+      <td style="text-align:center;">${r.is_dung_tuyen ? '✔' : ''}</td>
+      <td>
+        <button class="btn btn-secondary" onclick='editNoiDk(${JSON.stringify(r)})'>Sửa</button>
+        <button class="btn btn-danger" onclick="delNoiDk(${r.id})">Xóa</button>
+      </td>
+    </tr>`).join('');
+}
+function editNoiDk(r) {
+  document.getElementById('nd_id').value = r.id;
+  document.getElementById('nd_ma').value = r.ma_noi_dk;
+  document.getElementById('nd_ten').value = r.ten_noi_dk;
+  document.getElementById('nd_dt').checked = r.is_dung_tuyen;
+  document.getElementById('btn_nd_save').innerText = 'Lưu';
 }
 async function saveNoiDk() {
-  await fetch('/api/dm/noidk', {
-    method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ ma_noi_dk: nd_ma.value, ten_noi_dk: nd_ten.value, is_dung_tuyen: nd_tuyen.checked })
-  });
-  nd_ma.value = ''; nd_ten.value = '';
+  await fetch('/api/dm/noidk', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+    id: document.getElementById('nd_id').value || null,
+    ma_noi_dk: document.getElementById('nd_ma').value,
+    ten_noi_dk: document.getElementById('nd_ten').value,
+    is_dung_tuyen: document.getElementById('nd_dt').checked,
+  })});
+  document.getElementById('nd_id').value = '';
+  document.getElementById('nd_ma').value = '';
+  document.getElementById('nd_ten').value = '';
+  document.getElementById('btn_nd_save').innerText = 'Thêm';
   loadNoiDk();
 }
-async function delNoiDk(id) { if(confirm('Xóa?')){ await fetch('/api/dm/noidk/'+id,{method:'DELETE'}); loadNoiDk(); } }
+async function delNoiDk(id) { if(confirm('Xóa nơi ĐK KCB này?')) { await fetch('/api/dm/noidk/'+id, {method:'DELETE'}); loadNoiDk(); } }
 
-loadKho(); loadDvkt(); loadNoiDk();
+// MÃ ICD
+async function loadIcd() {
+  const q = document.getElementById('icd_q').value;
+  const rows = await fetch('/api/dm/icd?q=' + encodeURIComponent(q)).then(r => r.json());
+  document.getElementById('icd_tbody').innerHTML = rows.map((r, i) => `
+    <tr>
+      <td style="text-align:center;">${i+1}</td>
+      <td>${r.ma_icd}</td><td>${r.ten_icd}</td>
+      <td>
+        <button class="btn btn-secondary" onclick='editIcd(${JSON.stringify(r)})'>Sửa</button>
+        <button class="btn btn-danger" onclick="delIcd(${r.id})">Xóa</button>
+      </td>
+    </tr>`).join('');
+}
+function editIcd(r) {
+  document.getElementById('f_icd_id').value = r.id;
+  document.getElementById('f_icd_ma').value = r.ma_icd;
+  document.getElementById('f_icd_ten').value = r.ten_icd;
+  document.getElementById('btn_icd_save').innerText = 'Lưu';
+}
+async function saveIcd() {
+  await fetch('/api/dm/icd', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+    id: document.getElementById('f_icd_id').value || null,
+    ma_icd: document.getElementById('f_icd_ma').value,
+    ten_icd: document.getElementById('f_icd_ten').value,
+  })});
+  document.getElementById('f_icd_id').value = '';
+  document.getElementById('f_icd_ma').value = '';
+  document.getElementById('f_icd_ten').value = '';
+  document.getElementById('btn_icd_save').innerText = 'Thêm';
+  loadIcd();
+}
+async function delIcd(id) { if(confirm('Xóa mã ICD này?')) { await fetch('/api/dm/icd/'+id, {method:'DELETE'}); loadIcd(); } }
+
+loadKho(); loadDvkt(); loadNoiDk(); loadIcd();
 </script>
 {% endblock %}

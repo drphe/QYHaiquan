@@ -177,7 +177,7 @@ async function loadNhanVien() {
       <td>${r.username}</td>
       <td style="text-align:center;"><input type="checkbox" ${r.is_admin ? 'checked':''} ${dis} onchange="toggleNv(${r.id}, 'is_admin', this.checked)"></td>
       <td style="text-align:center;"><input type="checkbox" ${r.is_active ? 'checked':''} ${dis} onchange="toggleNv(${r.id}, 'is_active', this.checked)"></td>
-      <td><button class="btn btn-secondary" onclick="resetPw(${r.id})">Reset MK</button></td>
+      <td><button class="btn btn-secondary" ${IS_ADMIN ? '' : 'disabled style="opacity:0.45;cursor:not-allowed;"'} onclick="resetPw(${r.id})">Reset</button></td>
     </tr>
   `).join('');
 }

@@ -1,170 +1,357 @@
 {% extends "base.html" %}
 {% block content %}
-<div style="display:grid; grid-template-columns: 320px 1fr; gap: 16px;">
-  <!-- CỘT TRÁI -->
-  <div class="card">
-    <h4 style="margin-top:0;">Danh sách khám bệnh</h4>
+<div style="display:grid; grid-template-columns: 300px 1fr; gap: 14px;">
+  <!-- CỘT TRÁI: DANH SÁCH BỆNH NHÂN -->
+  <div class="card" style="padding:12px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <h4 style="margin:0; color:#0c4a6e;">Danh sách khám</h4>
+      <button class="btn btn-success" style="padding:4px 10px;" onclick="newPatient()">+ Mới</button>
+    </div>
     <input id="f_ngay" type="date" style="width:100%; margin-bottom:6px;" onchange="loadKcbList()">
     <input id="f_q" placeholder="Tìm họ tên / đơn vị..." style="width:100%; margin-bottom:8px;" oninput="loadKcbList()">
-    <table style="font-size:12px;">
-      <thead><tr><th>Họ tên</th><th>ICD</th><th>Tổng tiền</th></tr></thead>
-      <tbody id="kcb_list_tbody"></tbody>
-    </table>
+    <div style="max-height:72vh; overflow:auto; border:1px solid #cbd5e1;">
+      <table style="font-size:12px; margin-top:0;">
+        <thead><tr><th>Họ tên</th><th>ICD</th><th style="width:75px;">Tổng</th></tr></thead>
+        <tbody id="kcb_list_tbody"></tbody>
+      </table>
+    </div>
   </div>
 
-  <!-- CỘT PHẢI -->
-  <div class="card">
-    <h3 style="margin-top:0; color:#0c4a6e;">ĐĂNG KÝ KHÁM CHỮA BỆNH & KÊ ĐƠN</h3>
-    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
-      <div><label>Ngày khám</label><input id="bn_ngay" type="date" style="width:100%;"></div>
-      <div><label>Họ tên bệnh nhân *</label><input id="bn_ten" style="width:100%;"></div>
-      <div><label>Năm sinh</label><input id="bn_ns" style="width:100%;"></div>
-      <div><label>Cấp bậc / Chức vụ</label><input id="bn_cb" style="width:100%;"></div>
-      <div><label>Đơn vị</label><input id="bn_dv" style="width:100%;"></div>
-      <div><label>Bác sĩ khám (từ DS NV)</label><select id="bn_bs" style="width:100%;"></select></div>
-      <div><label>Mã ICD-10</label><input id="bn_icd" list="icd_list" style="width:100%;" onchange="fillChanDoan()"><datalist id="icd_list"></datalist></div>
-      <div style="grid-column: span 2;"><label>Chẩn đoán</label><input id="bn_cd" style="width:100%;"></div>
+  <!-- CỘT PHẢI: HỒ SƠ KCB -->
+  <div class="card" style="padding:14px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0; color:#0c4a6e;">ĐĂNG KÝ KHÁM CHỮA BỆNH & KÊ ĐƠN</h3>
+      <span id="lockBadge" style="display:none; background:#fee2e2; color:#b91c1c; padding:4px 10px; border-radius:4px; font-weight:600; font-size:12.5px;">🔒 Hồ sơ đã khóa</span>
+    </div>
+    <input type="hidden" id="kcb_id">
+
+    <!-- KHU VỰC HÀNH CHÍNH -->
+    <fieldset id="fs_main" style="border:1px solid #cbd5e1; border-radius:4px; padding:10px; margin-bottom:12px;">
+      <legend style="font-weight:700; color:#0369a1; padding:0 6px;">1. Hành chính</legend>
+      <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px;">
+        <label>Ngày khám<input id="bn_ngay" type="date" style="width:100%;" oninput="markDirty()"></label>
+        <label>Giờ khám<input id="bn_gio" type="time" style="width:100%;" oninput="markDirty()"></label>
+        <div style="position:relative; grid-column:span 2;">
+          <label>Họ và tên bệnh nhân * (gõ để tìm từ DS Cán bộ/NV)
+            <input id="bn_ten" style="width:100%;" autocomplete="off" oninput="onSearchCanBo(this.value); markDirty();" onkeydown="onCanBoKeyDown(event)">
+          </label>
+          <div id="cbPopup" style="display:none; position:absolute; left:0; right:0; top:56px; background:#fff; border:1px solid #0284c7; z-index:100; max-height:200px; overflow:auto; box-shadow:0 4px 12px rgba(0,0,0,0.15);"></div>
+        </div>
+        <label>Năm sinh<input id="bn_ns" style="width:100%;" oninput="markDirty()"></label>
+        <label>Giới tính<select id="bn_gt" style="width:100%;" onchange="markDirty()"><option value="Nam">Nam</option><option value="Nữ">Nữ</option></select></label>
+        <label>Cấp bậc<input id="bn_capbac" style="width:100%;" oninput="markDirty()"></label>
+        <label>Chức vụ<input id="bn_chucvu" style="width:100%;" oninput="markDirty()"></label>
+        <div style="position:relative; grid-column:span 2;">
+          <label>Đơn vị (gõ để tìm Đơn vị trực thuộc)
+            <input id="bn_dv" style="width:100%;" autocomplete="off" list="dv_list" oninput="markDirty()">
+            <datalist id="dv_list"></datalist>
+          </label>
+        </div>
+        <label>Số thẻ BHYT<input id="bn_bhyt" style="width:100%;" oninput="markDirty()"></label>
+        <label>Nơi ĐK KCB BĐ<input id="bn_noidk" style="width:100%;" list="noidk_list" oninput="markDirty()"><datalist id="noidk_list"></datalist></label>
+      </div>
+    </fieldset>
+
+    <!-- KHU VỰC KHÁM BỆNH -->
+    <fieldset style="border:1px solid #cbd5e1; border-radius:4px; padding:10px; margin-bottom:12px;">
+      <legend style="font-weight:700; color:#0369a1; padding:0 6px;">2. Khám bệnh</legend>
+      <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px;">
+        <label style="grid-column:span 4;">Mô tả triệu chứng<textarea id="bn_trieuchung" rows="2" style="width:100%;" oninput="markDirty()"></textarea></label>
+        <label>Mã ICD<input id="bn_icd" list="icd_list" style="width:100%;" onchange="fillIcdName()" oninput="markDirty()"><datalist id="icd_list"></datalist></label>
+        <label style="grid-column:span 2;">Tên bệnh (từ DM ICD)<input id="bn_ten_icd" style="width:100%;" oninput="markDirty()"></label>
+        <label>Y/Bác sĩ khám<select id="bn_bs" style="width:100%;" onchange="markDirty()"></select></label>
+        <label style="grid-column:span 4;">Chẩn đoán của bác sĩ<input id="bn_cd" style="width:100%;" oninput="markDirty()"></label>
+      </div>
+    </fieldset>
+
+    <!-- KHU VỰC DVKT -->
+    <fieldset style="border:1px solid #cbd5e1; border-radius:4px; padding:10px; margin-bottom:12px;">
+      <legend style="font-weight:700; color:#0369a1; padding:0 6px;">3. Dịch vụ kỹ thuật (DVKT)</legend>
+      <table style="margin-top:0;">
+        <thead><tr><th>Dịch vụ kỹ thuật</th><th style="width:70px;">ĐVT</th><th style="width:65px;">SL</th><th style="width:100px;">Đơn giá</th><th style="width:110px;">Thành tiền</th><th style="width:45px;">Xóa</th></tr></thead>
+        <tbody id="kcb_dvkt_body"></tbody>
+      </table>
+      <button type="button" class="btn btn-secondary" style="margin-top:6px;" onclick="addDvktRow()">+ Thêm DVKT</button>
+    </fieldset>
+
+    <!-- KHU VỰC KÊ ĐƠN -->
+    <fieldset style="border:1px solid #cbd5e1; border-radius:4px; padding:10px; margin-bottom:12px;">
+      <legend style="font-weight:700; color:#0369a1; padding:0 6px;">4. Kê đơn thuốc</legend>
+      <table style="margin-top:0;">
+        <thead><tr><th>Tên thuốc</th><th>Cách dùng</th><th style="width:70px;">ĐVT</th><th style="width:65px;">SL</th><th style="width:100px;">Đơn giá</th><th style="width:110px;">Thành tiền</th><th style="width:45px;">Xóa</th></tr></thead>
+        <tbody id="kcb_thuoc_body"></tbody>
+      </table>
+      <button type="button" class="btn btn-secondary" style="margin-top:6px;" onclick="addThuocRow()">+ Thêm thuốc</button>
+    </fieldset>
+
+    <div style="text-align:right; font-weight:700; font-size:15px; margin-bottom:10px; color:#0c4a6e;">
+      Tổng cộng: <span id="kcb_total">0</span> đ
     </div>
 
-    <h4 style="margin-top:16px; margin-bottom:4px;">1. Chỉ định Dịch vụ kỹ thuật (DVKT)</h4>
-    <table>
-      <thead><tr><th>Dịch vụ kỹ thuật</th><th style="width:70px;">ĐVT</th><th style="width:70px;">SL</th><th style="width:100px;">Đơn giá</th><th style="width:110px;">Thành tiền</th><th style="width:50px;">Xóa</th></tr></thead>
-      <tbody id="kcb_dvkt_body"></tbody>
-    </table>
-    <button class="btn btn-secondary" style="margin-top:6px;" onclick="addDvktRow()">+ Thêm DVKT</button>
-
-    <h4 style="margin-top:16px; margin-bottom:4px;">2. Kê đơn thuốc (từ kho thuốc)</h4>
-    <table>
-      <thead><tr><th>Tên thuốc</th><th>Cách dùng</th><th style="width:70px;">ĐVT</th><th style="width:70px;">SL</th><th style="width:100px;">Đơn giá</th><th style="width:110px;">Thành tiền</th><th style="width:50px;">Xóa</th></tr></thead>
-      <tbody id="kcb_thuoc_body"></tbody>
-    </table>
-    <button class="btn btn-secondary" style="margin-top:6px;" onclick="addThuocRow()">+ Thêm thuốc</button>
-
-    <div style="text-align:right; margin-top:16px; font-size:16px; font-weight:bold;">
-      TỔNG CỘNG: <span id="kcb_tong_cong" style="color:#b91c1c;">0</span> đ
-    </div>
-    <div style="margin-top:12px; display:flex; gap:8px;">
-      <button class="btn btn-success" onclick="saveKcb()">Lưu đợt khám</button>
-      <button class="btn btn-secondary" onclick="window.print()">In đơn / Phiếu khám</button>
+    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+      <button id="btn_save" class="btn btn-success" onclick="saveKcb()">💾 Lưu</button>
+      <button class="btn btn-secondary" onclick="window.print()">🖨 In Phiếu chỉ định</button>
+      <button class="btn btn-secondary" onclick="window.print()">🖨 In đơn</button>
+      <button class="btn btn-secondary" onclick="window.print()">🖨 In phiếu thanh toán</button>
+      <button id="btn_lock" class="btn btn-danger" onclick="toggleLock()">🔒 Đóng hồ sơ</button>
+      <button id="btn_del" class="btn btn-danger" onclick="deleteKcb()" style="background:#7f1d1d;">🗑 Xóa</button>
     </div>
   </div>
 </div>
 
 <script>
-let DS_THUOC = [], DS_DVKT = [], DS_ICD = [];
-const today = new Date().toISOString().slice(0,10);
-bn_ngay.value = today; f_ngay.value = today;
+let isDirty = false;
+let isLocked = false;
+let canboResults = [];
+let canboIndex = -1;
+let icdList = [];
+let dvktList = [];
+let thuocList = [];
 
-async function initKcb() {
-  const [nvs, icds, thuocs, dvkts] = await Promise.all([
-    fetch('/api/nhanvien').then(r => r.json()),
-    fetch('/api/dm/icd').then(r => r.json()),
-    fetch('/api/dm/thuoc').then(r => r.json()),
-    fetch('/api/dm/dvkt?status=active').then(r => r.json()),
+function markDirty() { isDirty = true; }
+
+window.addEventListener('beforeunload', (e) => {
+  if (isDirty) { e.preventDefault(); e.returnValue = ''; }
+});
+
+async function initData() {
+  const now = new Date();
+  document.getElementById('bn_ngay').value = now.toISOString().slice(0,10);
+  document.getElementById('bn_gio').value = now.toTimeString().slice(0,5);
+
+  const [dv, nd, nvs, icds, dvkts, thuocs] = await Promise.all([
+    fetch('/api/donvi').then(r=>r.json()),
+    fetch('/api/dm/noidk').then(r=>r.json()),
+    fetch('/api/nhanvien').then(r=>r.json()),
+    fetch('/api/dm/icd').then(r=>r.json()),
+    fetch('/api/dm/dvkt?status=active').then(r=>r.json()),
+    fetch('/api/dm/thuoc').then(r=>r.json()),
   ]);
-  DS_ICD = icds; DS_THUOC = thuocs; DS_DVKT = dvkts;
-  bn_bs.innerHTML = nvs.map(n => `<option value="${n.ho_ten}">${n.ho_ten} (${n.chuc_vu})</option>`).join('');
-  icd_list.innerHTML = icds.map(i => `<option value="${i.ma_icd}">${i.ten_icd}</option>`).join('');
-  addDvktRow();
-  addThuocRow();
+  icdList = icds; dvktList = dvkts; thuocList = thuocs;
+
+  const dvOpts = (dv.phong_ban || []).map(p => `<option value="${p.ten_phong_ban}">`).join('');
+  document.getElementById('dv_list').innerHTML = dvOpts;
+  document.getElementById('noidk_list').innerHTML = nd.map(x => `<option value="${x.ma_noi_dk} - ${x.ten_noi_dk}">`).join('');
+  document.getElementById('bn_bs').innerHTML = '<option value="">-- Chọn bác sĩ --</option>' + nvs.map(x => `<option value="${x.ho_ten}">${x.ho_ten}</option>`).join('');
+  document.getElementById('icd_list').innerHTML = icds.map(x => `<option value="${x.ma_icd}">${x.ten_icd}</option>`).join('');
+
   loadKcbList();
 }
 
-function fillChanDoan() {
-  const f = DS_ICD.find(i => i.ma_icd === bn_icd.value);
-  if (f) bn_cd.value = f.ten_icd;
+async function onSearchCanBo(q) {
+  const pop = document.getElementById('cbPopup');
+  if (!q || q.trim().length < 2) { pop.style.display = 'none'; return; }
+  const res = await fetch('/api/canbo?q=' + encodeURIComponent(q.trim()) + '&page_size=10').then(r=>r.json());
+  canboResults = res.items || [];
+  canboIndex = canboResults.length ? 0 : -1;
+  if (!canboResults.length) { pop.style.display = 'none'; return; }
+  renderCanBoPopup();
+  pop.style.display = 'block';
+}
+function renderCanBoPopup() {
+  document.getElementById('cbPopup').innerHTML = canboResults.map((x, i) => `
+    <div onclick="selectCanBo(${i})" style="padding:6px 10px; cursor:pointer; font-size:12.5px; border-bottom:1px solid #e2e8f0; background:${i===canboIndex?'#bae6fd':'#fff'};">
+      <b>${x.ho_ten}</b> (${x.ngay_sinh || ''}) — ${x.cap_bac || ''} ${x.chuc_vu || ''} | ${x.don_vi || ''}
+    </div>`).join('');
+}
+function onCanBoKeyDown(e) {
+  const pop = document.getElementById('cbPopup');
+  if (pop.style.display === 'none') return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); canboIndex = Math.min(canboIndex + 1, canboResults.length - 1); renderCanBoPopup(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); canboIndex = Math.max(canboIndex - 1, 0); renderCanBoPopup(); }
+  else if (e.key === 'Enter' || e.key === 'Tab') {
+    if (canboIndex >= 0 && canboResults[canboIndex]) {
+      e.preventDefault();
+      selectCanBo(canboIndex);
+    }
+  } else if (e.key === 'Escape') { pop.style.display = 'none'; }
+}
+function selectCanBo(i) {
+  const x = canboResults[i];
+  document.getElementById('bn_ten').value = x.ho_ten || '';
+  document.getElementById('bn_ns').value = x.ngay_sinh || '';
+  document.getElementById('bn_gt').value = x.gioi_tinh || 'Nam';
+  document.getElementById('bn_capbac').value = x.cap_bac || '';
+  document.getElementById('bn_chucvu').value = x.chuc_vu || '';
+  document.getElementById('bn_dv').value = x.don_vi || '';
+  document.getElementById('bn_bhyt').value = x.so_bhyt || '';
+  document.getElementById('bn_noidk').value = x.ma_noi_dk_kcb || '';
+  document.getElementById('cbPopup').style.display = 'none';
+  markDirty();
 }
 
-function addDvktRow() {
+function fillIcdName() {
+  const ma = document.getElementById('bn_icd').value.trim();
+  const found = icdList.find(x => x.ma_icd.toLowerCase() === ma.toLowerCase());
+  if (found) document.getElementById('bn_ten_icd').value = found.ten_icd;
+}
+
+function addDvktRow(item={}) {
   const tr = document.createElement('tr');
-  const opts = DS_DVKT.map(d => `<option value="${d.ten_dvkt}" data-gia="${d.don_gia}" data-dvt="${d.dvt}" data-ma="${d.ma_dvkt}">${d.ma_dvkt} - ${d.ten_dvkt}</option>`).join('');
   tr.innerHTML = `
-    <td><select class="dv_sel" style="width:100%;" onchange="pickDvkt(this)"><option value="">-- Chọn DVKT --</option>${opts}</select></td>
-    <td><input class="dv_dvt" style="width:100%;" readonly></td>
-    <td><input class="dv_sl" type="number" style="width:100%;" value="1" oninput="calcKcb()"></td>
-    <td><input class="dv_gia" type="number" style="width:100%;" value="0" oninput="calcKcb()"></td>
-    <td class="dv_tt" style="text-align:right;">0</td>
-    <td><button class="btn btn-danger" onclick="this.closest('tr').remove(); calcKcb();">X</button></td>
-  `;
-  kcb_dvkt_body.appendChild(tr);
+    <td><input class="dv-ten" style="width:100%;" value="${item.ten_dvkt||''}" list="dvkt_dl" onchange="fillDvkt(this); markDirty();"></td>
+    <td><input class="dv-dvt" style="width:100%;" value="${item.dvt||'Lần'}"></td>
+    <td><input class="dv-sl" type="number" style="width:100%;" value="${item.so_luong||1}" oninput="calcTotal(); markDirty();"></td>
+    <td><input class="dv-dg" type="number" style="width:100%;" value="${item.don_gia||0}" oninput="calcTotal(); markDirty();"></td>
+    <td class="dv-tt" style="text-align:right;">0</td>
+    <td><button type="button" class="btn btn-danger" style="padding:2px 6px;" onclick="this.closest('tr').remove(); calcTotal(); markDirty();">x</button></td>`;
+  document.getElementById('kcb_dvkt_body').appendChild(tr);
+  calcTotal();
 }
-function pickDvkt(sel) {
-  const opt = sel.selectedOptions[0];
-  const tr = sel.closest('tr');
-  tr.querySelector('.dv_gia').value = opt.dataset.gia || 0;
-  tr.querySelector('.dv_dvt').value = opt.dataset.dvt || '';
-  calcKcb();
-}
-
-function addThuocRow() {
+function addThuocRow(item={}) {
   const tr = document.createElement('tr');
-  const opts = DS_THUOC.map(t => `<option value="${t.ten_thuoc}" data-gia="${t.don_gia}" data-dvt="${t.dvt}" data-cd="${t.cach_dung}">${t.ten_thuoc} (Tồn: ${t.ton_kho})</option>`).join('');
   tr.innerHTML = `
-    <td><select class="th_sel" style="width:100%;" onchange="pickThuoc(this)"><option value="">-- Chọn thuốc --</option>${opts}</select></td>
-    <td><input class="th_cd" style="width:100%;"></td>
-    <td><input class="th_dvt" style="width:100%;"></td>
-    <td><input class="th_sl" type="number" style="width:100%;" value="1" oninput="calcKcb()"></td>
-    <td><input class="th_gia" type="number" style="width:100%;" value="0" oninput="calcKcb()"></td>
-    <td class="th_tt" style="text-align:right;">0</td>
-    <td><button class="btn btn-danger" onclick="this.closest('tr').remove(); calcKcb();">X</button></td>
-  `;
-  kcb_thuoc_body.appendChild(tr);
+    <td><input class="th-ten" style="width:100%;" value="${item.ten_thuoc||''}" list="thuoc_dl" onchange="fillThuoc(this); markDirty();"></td>
+    <td><input class="th-cd" style="width:100%;" value="${item.cach_dung||''}"></td>
+    <td><input class="th-dvt" style="width:100%;" value="${item.dvt||'Viên'}"></td>
+    <td><input class="th-sl" type="number" style="width:100%;" value="${item.so_luong||1}" oninput="calcTotal(); markDirty();"></td>
+    <td><input class="th-dg" type="number" style="width:100%;" value="${item.don_gia||0}" oninput="calcTotal(); markDirty();"></td>
+    <td class="th-tt" style="text-align:right;">0</td>
+    <td><button type="button" class="btn btn-danger" style="padding:2px 6px;" onclick="this.closest('tr').remove(); calcTotal(); markDirty();">x</button></td>`;
+  document.getElementById('kcb_thuoc_body').appendChild(tr);
+  calcTotal();
 }
-function pickThuoc(sel) {
-  const opt = sel.selectedOptions[0];
-  const tr = sel.closest('tr');
-  tr.querySelector('.th_gia').value = opt.dataset.gia || 0;
-  tr.querySelector('.th_dvt').value = opt.dataset.dvt || '';
-  tr.querySelector('.th_cd').value = opt.dataset.cd || '';
-  calcKcb();
-}
-
-function calcKcb() {
+function calcTotal() {
   let sum = 0;
   document.querySelectorAll('#kcb_dvkt_body tr').forEach(tr => {
-    const tt = (parseFloat(tr.querySelector('.dv_sl').value)||0) * (parseFloat(tr.querySelector('.dv_gia').value)||0);
-    tr.querySelector('.dv_tt').innerText = tt.toLocaleString('vi-VN');
+    const tt = (parseFloat(tr.querySelector('.dv-sl').value)||0) * (parseFloat(tr.querySelector('.dv-dg').value)||0);
+    tr.querySelector('.dv-tt').innerText = tt.toLocaleString();
     sum += tt;
   });
   document.querySelectorAll('#kcb_thuoc_body tr').forEach(tr => {
-    const tt = (parseFloat(tr.querySelector('.th_sl').value)||0) * (parseFloat(tr.querySelector('.th_gia').value)||0);
-    tr.querySelector('.th_tt').innerText = tt.toLocaleString('vi-VN');
+    const tt = (parseFloat(tr.querySelector('.th-sl').value)||0) * (parseFloat(tr.querySelector('.th-dg').value)||0);
+    tr.querySelector('.th-tt').innerText = tt.toLocaleString();
     sum += tt;
   });
-  kcb_tong_cong.innerText = sum.toLocaleString('vi-VN');
-}
-
-async function saveKcb() {
-  if (!bn_ten.value.trim()) { alert('Vui lòng nhập họ tên bệnh nhân!'); return; }
-  const dvkt = [], thuoc = [];
-  document.querySelectorAll('#kcb_dvkt_body tr').forEach(tr => {
-    const ten = tr.querySelector('.dv_sel').value;
-    if (!ten) return;
-    dvkt.push({ ten_dvkt: ten, dvt: tr.querySelector('.dv_dvt').value, so_luong: tr.querySelector('.dv_sl').value, don_gia: tr.querySelector('.dv_gia').value });
-  });
-  document.querySelectorAll('#kcb_thuoc_body tr').forEach(tr => {
-    const ten = tr.querySelector('.th_sel').value;
-    if (!ten) return;
-    thuoc.push({ ten_thuoc: ten, cach_dung: tr.querySelector('.th_cd').value, dvt: tr.querySelector('.th_dvt').value, so_luong: tr.querySelector('.th_sl').value, don_gia: tr.querySelector('.th_gia').value });
-  });
-  const res = await fetch('/api/kcb', {
-    method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({
-      ngay_kham: bn_ngay.value, ho_ten_bn: bn_ten.value, nam_sinh: bn_ns.value,
-      cap_bac_chuc_vu: bn_cb.value, don_vi_bn: bn_dv.value, bac_si_ten: bn_bs.value,
-      ma_icd: bn_icd.value, chan_doan: bn_cd.value, dvkt, thuoc
-    })
-  });
-  if (res.ok) { alert('Đã lưu đợt khám bệnh!'); loadKcbList(); }
+  document.getElementById('kcb_total').innerText = sum.toLocaleString();
 }
 
 async function loadKcbList() {
-  const rows = await fetch(`/api/kcb?ngay=${f_ngay.value}&q=${encodeURIComponent(f_q.value)}`).then(r => r.json());
-  kcb_list_tbody.innerHTML = rows.map(r => `
-    <tr><td>${r.ho_ten_bn}</td><td>${r.ma_icd}</td><td style="text-align:right;">${Number(r.tong_cong).toLocaleString('vi-VN')}</td></tr>
-  `).join('');
+  const ngay = document.getElementById('f_ngay').value;
+  const q = document.getElementById('f_q').value;
+  const rows = await fetch(`/api/kcb?ngay=${ngay}&q=${encodeURIComponent(q)}`).then(r=>r.json());
+  document.getElementById('kcb_list_tbody').innerHTML = rows.map(r => `
+    <tr style="cursor:pointer;" onclick="openPatient(${r.id})">
+      <td>${r.is_locked ? '🔒 ' : ''}${r.ho_ten_bn}</td>
+      <td>${r.ma_icd||''}</td>
+      <td style="text-align:right;">${Number(r.tong_cong||0).toLocaleString()}</td>
+    </tr>`).join('');
 }
 
-initKcb();
+async function openPatient(id) {
+  if (isDirty) {
+    const saveNow = confirm('Hồ sơ đang sửa chưa lưu!
+Nhấn OK để LƯU trước khi chuyển, hoặc Cancel để hủy bỏ thao tác chuyển.');
+    if (!saveNow) return;
+    const ok = await saveKcb();
+    if (!ok) return;
+  }
+  const d = await fetch('/api/kcb/' + id).then(r=>r.json());
+  document.getElementById('kcb_id').value = d.id;
+  document.getElementById('bn_ngay').value = d.ngay_kham;
+  document.getElementById('bn_gio').value = d.gio_kham;
+  document.getElementById('bn_ten').value = d.ho_ten_bn;
+  document.getElementById('bn_ns').value = d.nam_sinh;
+  document.getElementById('bn_gt').value = d.gioi_tinh;
+  document.getElementById('bn_capbac').value = d.cap_bac;
+  document.getElementById('bn_chucvu').value = d.chuc_vu;
+  document.getElementById('bn_dv').value = d.don_vi_bn;
+  document.getElementById('bn_bhyt').value = d.so_the_bhyt;
+  document.getElementById('bn_noidk').value = d.noi_dk_kcb_ten;
+  document.getElementById('bn_trieuchung').value = d.trieu_chung;
+  document.getElementById('bn_icd').value = d.ma_icd;
+  document.getElementById('bn_ten_icd').value = d.ten_icd;
+  document.getElementById('bn_bs').value = d.bac_si_ten;
+  document.getElementById('bn_cd').value = d.chan_doan;
+  document.getElementById('kcb_dvkt_body').innerHTML = '';
+  (d.dvkt || []).forEach(addDvktRow);
+  document.getElementById('kcb_thuoc_body').innerHTML = '';
+  (d.thuoc || []).forEach(addThuocRow);
+  applyLockState(d.is_locked);
+  isDirty = false;
+  calcTotal();
+}
+
+function newPatient() {
+  if (isDirty && !confirm('Bạn có thay đổi chưa lưu. Tiếp tục tạo mới?')) return;
+  document.getElementById('kcb_id').value = '';
+  ['bn_ten','bn_ns','bn_capbac','bn_chucvu','bn_dv','bn_bhyt','bn_noidk','bn_trieuchung','bn_icd','bn_ten_icd','bn_cd'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('kcb_dvkt_body').innerHTML = '';
+  document.getElementById('kcb_thuoc_body').innerHTML = '';
+  applyLockState(false);
+  isDirty = false;
+  calcTotal();
+}
+
+function applyLockState(locked) {
+  isLocked = !!locked;
+  document.getElementById('lockBadge').style.display = isLocked ? 'inline-block' : 'none';
+  document.getElementById('btn_lock').innerText = isLocked ? '🔓 Mở hồ sơ' : '🔒 Đóng hồ sơ';
+  document.getElementById('btn_save').disabled = isLocked;
+  document.getElementById('btn_del').disabled = isLocked;
+}
+
+async function saveKcb() {
+  if (isLocked) { alert('Hồ sơ đang bị khóa!'); return false; }
+  const payload = {
+    id: document.getElementById('kcb_id').value ? parseInt(document.getElementById('kcb_id').value) : null,
+    ngay_kham: document.getElementById('bn_ngay').value,
+    gio_kham: document.getElementById('bn_gio').value,
+    ho_ten_bn: document.getElementById('bn_ten').value.trim(),
+    nam_sinh: document.getElementById('bn_ns').value.trim(),
+    gioi_tinh: document.getElementById('bn_gt').value,
+    cap_bac: document.getElementById('bn_capbac').value.trim(),
+    chuc_vu: document.getElementById('bn_chucvu').value.trim(),
+    don_vi_bn: document.getElementById('bn_dv').value.trim(),
+    so_the_bhyt: document.getElementById('bn_bhyt').value.trim(),
+    noi_dk_kcb_ten: document.getElementById('bn_noidk').value.trim(),
+    trieu_chung: document.getElementById('bn_trieuchung').value.trim(),
+    ma_icd: document.getElementById('bn_icd').value.trim(),
+    ten_icd: document.getElementById('bn_ten_icd').value.trim(),
+    bac_si_ten: document.getElementById('bn_bs').value,
+    chan_doan: document.getElementById('bn_cd').value.trim(),
+    dvkt: Array.from(document.querySelectorAll('#kcb_dvkt_body tr')).map(tr => ({
+      ten_dvkt: tr.querySelector('.dv-ten').value,
+      dvt: tr.querySelector('.dv-dvt').value,
+      so_luong: tr.querySelector('.dv-sl').value,
+      don_gia: tr.querySelector('.dv-dg').value,
+    })),
+    thuoc: Array.from(document.querySelectorAll('#kcb_thuoc_body tr')).map(tr => ({
+      ten_thuoc: tr.querySelector('.th-ten').value,
+      cach_dung: tr.querySelector('.th-cd').value,
+      dvt: tr.querySelector('.th-dvt').value,
+      so_luong: tr.querySelector('.th-sl').value,
+      don_gia: tr.querySelector('.th-dg').value,
+    }))
+  };
+  if (!payload.ho_ten_bn) { alert('Vui lòng nhập họ tên bệnh nhân!'); return false; }
+  const res = await fetch('/api/kcb', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+  if (!res.ok) { alert('Lỗi khi lưu hồ sơ!'); return false; }
+  const data = await res.json();
+  document.getElementById('kcb_id').value = data.id;
+  isDirty = false;
+  alert('Đã lưu hồ sơ KCB!');
+  loadKcbList();
+  return true;
+}
+
+async function toggleLock() {
+  const id = document.getElementById('kcb_id').value;
+  if (!id) { alert('Vui lòng lưu hồ sơ trước khi đóng/mở!'); return; }
+  const res = await fetch(`/api/kcb/${id}/toggle-lock`, { method:'POST' }).then(r=>r.json());
+  applyLockState(res.is_locked);
+  loadKcbList();
+}
+
+async function deleteKcb() {
+  const id = document.getElementById('kcb_id').value;
+  if (!id || isLocked) return;
+  if (!confirm('Xóa hồ sơ này?')) return;
+  await fetch('/api/kcb/' + id, { method:'DELETE' });
+  newPatient();
+  loadKcbList();
+}
+
+initData();
 </script>
 {% endblock %}

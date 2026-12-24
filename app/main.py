@@ -14,6 +14,25 @@ from app import models
 
 Base.metadata.create_all(bind=engine)
 
+def ensure_schema_migrations():
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        def add_col(table, col, col_type):
+            cols = [r[1] for r in conn.execute(text(f"PRAGMA table_info({table})")).fetchall()]
+            if col not in cols:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {col_type}"))
+                conn.commit()
+        add_col("dm_thuoc", "ngay_nhap", "VARCHAR(20) DEFAULT ''")
+        add_col("kcb_dot_kham", "gio_kham", "VARCHAR(10) DEFAULT ''")
+        add_col("kcb_dot_kham", "cap_bac", "VARCHAR(50) DEFAULT ''")
+        add_col("kcb_dot_kham", "chuc_vu", "VARCHAR(100) DEFAULT ''")
+        add_col("kcb_dot_kham", "trieu_chung", "TEXT DEFAULT ''")
+        add_col("kcb_dot_kham", "ten_icd", "VARCHAR(255) DEFAULT ''")
+        add_col("kcb_dot_kham", "is_locked", "BOOLEAN DEFAULT 0")
+
+ensure_schema_migrations()
+
+
 BASE_DIR = os.environ.get("QY_BASE_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
@@ -500,6 +519,8 @@ def save_phieunhap(data: dict, db: Session = Depends(get_db)):
         if thuoc:
             thuoc.ton_kho = (thuoc.ton_kho or 0) + sl
             thuoc.don_gia = dg if dg > 0 else thuoc.don_gia
+            thuoc.ngay_nhap = data.get("ngay_thang", "") or datetime.now().strftime("%Y-%m-%d")
+            thuoc.han_sd = item.get("han_sd", "") or thuoc.han_sd
         else:
             db.add(models.DmThuoc(
                 ten_thuoc=ten, hoat_chat=item.get("hoat_chat", ""),
@@ -525,27 +546,42 @@ def list_kcb(ngay: str = "", q: str = "", db: Session = Depends(get_db)):
     return [
         {"id": r.id, "ngay_kham": r.ngay_kham, "ho_ten_bn": r.ho_ten_bn, "nam_sinh": r.nam_sinh,
          "don_vi_bn": r.don_vi_bn, "bac_si_ten": r.bac_si_ten, "ma_icd": r.ma_icd,
-         "chan_doan": r.chan_doan, "tong_cong": r.tong_cong}
+         "chan_doan": r.chan_doan, "tong_cong": r.tong_cong, "is_locked": bool(r.is_locked), "gio_kham": r.gio_kham or ""}
         for r in rows
     ]
 
 @app.post("/api/kcb")
 def save_kcb(data: dict, db: Session = Depends(get_db)):
-    dk = models.KcbDotKham(
-        ngay_kham=data.get("ngay_kham", datetime.now().strftime("%Y-%m-%d")),
-        ho_ten_bn=data.get("ho_ten_bn", ""),
-        nam_sinh=data.get("nam_sinh", ""),
-        gioi_tinh=data.get("gioi_tinh", "Nam"),
-        cap_bac_chuc_vu=data.get("cap_bac_chuc_vu", ""),
-        don_vi_bn=data.get("don_vi_bn", ""),
-        so_the_bhyt=data.get("so_the_bhyt", ""),
-        noi_dk_kcb_ten=data.get("noi_dk_kcb_ten", ""),
-        dung_tuyen=bool(data.get("dung_tuyen", True)),
-        bac_si_ten=data.get("bac_si_ten", ""),
-        ma_icd=data.get("ma_icd", ""),
-        chan_doan=data.get("chan_doan", ""),
-        ghi_chu=data.get("ghi_chu", ""),
-    )
+    kid = data.get("id")
+    if kid:
+        dk = db.query(models.KcbDotKham).get(kid)
+        if not dk:
+            raise HTTPException(404)
+        if dk.is_locked:
+            raise HTTPException(400, "Hồ sơ đang bị khóa, không thể sửa!")
+        dk.thuoc_ct.clear()
+        dk.dvkt_ct.clear()
+    else:
+        dk = models.KcbDotKham()
+        db.add(dk)
+    dk.ngay_kham = data.get("ngay_kham", datetime.now().strftime("%Y-%m-%d"))
+    dk.gio_kham = data.get("gio_kham", "")
+    dk.ho_ten_bn = data.get("ho_ten_bn", "")
+    dk.nam_sinh = data.get("nam_sinh", "")
+    dk.gioi_tinh = data.get("gioi_tinh", "Nam")
+    dk.cap_bac = data.get("cap_bac", "")
+    dk.chuc_vu = data.get("chuc_vu", "")
+    dk.cap_bac_chuc_vu = f"{dk.cap_bac} {dk.chuc_vu}".strip()
+    dk.don_vi_bn = data.get("don_vi_bn", "")
+    dk.so_the_bhyt = data.get("so_the_bhyt", "")
+    dk.noi_dk_kcb_ten = data.get("noi_dk_kcb_ten", "")
+    dk.dung_tuyen = bool(data.get("dung_tuyen", True))
+    dk.trieu_chung = data.get("trieu_chung", "")
+    dk.bac_si_ten = data.get("bac_si_ten", "")
+    dk.ma_icd = data.get("ma_icd", "")
+    dk.ten_icd = data.get("ten_icd", "")
+    dk.chan_doan = data.get("chan_doan", "")
+    dk.ghi_chu = data.get("ghi_chu", "")
     t_thuoc = 0.0
     for t in data.get("thuoc", []):
         if not t.get("ten_thuoc"): continue
@@ -571,7 +607,6 @@ def save_kcb(data: dict, db: Session = Depends(get_db)):
     dk.tong_tien_thuoc = t_thuoc
     dk.tong_tien_dvkt = t_dvkt
     dk.tong_cong = t_thuoc + t_dvkt
-    db.add(dk)
     db.commit()
     return {"status": "ok", "id": dk.id, "tong_cong": dk.tong_cong}
 
@@ -754,3 +789,390 @@ async def import_canbo(file: UploadFile = File(...), db: Session = Depends(get_d
         count += 1
     db.commit()
     return {"status": "ok", "imported": count}
+
+# ==================== EXCEL HELPERS ====================
+def _make_xlsx_response(headers, rows, filename, sheet_name="Sheet1"):
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = sheet_name
+    ws.append(headers)
+    for r in rows:
+        ws.append(r)
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+def _read_xlsx_rows(content: bytes):
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(content), data_only=True)
+    ws = wb.active
+    all_rows = list(ws.iter_rows(values_only=True))
+    return all_rows[1:] if len(all_rows) > 1 else []
+
+# ==================== API: KHO EXCEL ====================
+@app.get("/api/dm/kho/export")
+def export_kho(q: str = "", db: Session = Depends(get_db)):
+    query = db.query(models.DmKho)
+    if q:
+        like = f"%{q}%"
+        query = query.filter((models.DmKho.ma_kho.ilike(like)) | (models.DmKho.ten_kho.ilike(like)))
+    rows = query.order_by(models.DmKho.id.asc()).all()
+    data = [[i+1, r.ma_kho, r.ten_kho, r.dia_chi, 1 if r.is_kho_tong else 0, r.ly_do, 1 if r.is_active else 0] for i, r in enumerate(rows)]
+    return _make_xlsx_response(["STT", "Mã kho", "Tên kho", "Địa chỉ", "Kho tổng (1/0)", "Lý do", "Sử dụng (1/0)"], data, "Danh_muc_Kho.xlsx", "Kho")
+
+@app.post("/api/dm/kho/import-preview")
+async def preview_import_kho(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    raw = _read_xlsx_rows(await file.read())
+    existing = db.query(models.DmKho).all()
+    exist_ma = {x.ma_kho.strip().lower() for x in existing if x.ma_kho}
+    exist_ten = {x.ten_kho.strip().lower() for x in existing if x.ten_kho}
+    items = []
+    for row in raw:
+        if not row or len(row) < 3: continue
+        ma = str(row[1] or "").strip()
+        ten = str(row[2] or "").strip()
+        if not ma and not ten: continue
+        is_dup = (ma.lower() in exist_ma) or (ten.lower() in exist_ten)
+        items.append({
+            "ma_kho": ma, "ten_kho": ten,
+            "dia_chi": str(row[3] or "").strip() if len(row) > 3 else "",
+            "is_kho_tong": str(row[4] if len(row) > 4 else "0").strip() in ("1", "true", "True", "x", "X"),
+            "ly_do": str(row[5] or "").strip() if len(row) > 5 else "",
+            "is_active": str(row[6] if len(row) > 6 else "1").strip() not in ("0", "false", "False"),
+            "is_dup": is_dup
+        })
+    return {"items": items}
+
+@app.post("/api/dm/kho/import-confirm")
+def confirm_import_kho(data: dict, db: Session = Depends(get_db)):
+    count = 0
+    for it in data.get("items", []):
+        ma = (it.get("ma_kho") or "").strip()
+        ten = (it.get("ten_kho") or "").strip()
+        if not ma and not ten: continue
+        ex = db.query(models.DmKho).filter((models.DmKho.ma_kho == ma) | (models.DmKho.ten_kho == ten)).first()
+        if ex:
+            ex.ma_kho = ma or ex.ma_kho
+            ex.ten_kho = ten or ex.ten_kho
+            ex.dia_chi = it.get("dia_chi", ex.dia_chi)
+            ex.is_kho_tong = bool(it.get("is_kho_tong", False))
+            ex.ly_do = it.get("ly_do", "")
+            ex.is_active = bool(it.get("is_active", True))
+        else:
+            db.add(models.DmKho(
+                ma_kho=ma, ten_kho=ten, dia_chi=it.get("dia_chi", ""),
+                is_kho_tong=bool(it.get("is_kho_tong", False)),
+                ly_do=it.get("ly_do", ""), is_active=bool(it.get("is_active", True))
+            ))
+        count += 1
+    db.commit()
+    return {"status": "ok", "count": count}
+
+# ==================== API: DVKT EXCEL ====================
+@app.get("/api/dm/dvkt/export")
+def export_dvkt(status: str = "all", ma: str = "", phong: str = "", db: Session = Depends(get_db)):
+    query = db.query(models.DmDvkt)
+    if status == "active": query = query.filter(models.DmDvkt.is_active == True)
+    elif status == "inactive": query = query.filter(models.DmDvkt.is_active == False)
+    if ma: query = query.filter((models.DmDvkt.ma_dvkt.ilike(f"%{ma}%")) | (models.DmDvkt.ten_dvkt.ilike(f"%{ma}%")))
+    if phong: query = query.filter(models.DmDvkt.phong_thuc_hien.ilike(f"%{phong}%"))
+    rows = query.order_by(models.DmDvkt.id.asc()).all()
+    data = [[i+1, r.ma_dvkt, r.ten_dvkt, r.khoa_nhom, r.phong_thuc_hien, r.ten_bao_hiem, r.don_gia, r.dvt, r.nhom_bv, r.ngay_ap_dung, 1 if r.is_active else 0] for i, r in enumerate(rows)]
+    return _make_xlsx_response(["STT", "Mã DVKT", "Tên DVKT", "Khoa/Nhóm", "Phòng TH", "Tên bảo hiểm", "Đơn giá", "ĐVT", "Nhóm BV", "Ngày AD", "Sử dụng (1/0)"], data, "Danh_muc_DVKT.xlsx", "DVKT")
+
+@app.post("/api/dm/dvkt/import-preview")
+async def preview_import_dvkt(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    raw = _read_xlsx_rows(await file.read())
+    existing = db.query(models.DmDvkt).all()
+    exist_ma = {x.ma_dvkt.strip().lower() for x in existing if x.ma_dvkt}
+    items = []
+    for row in raw:
+        if not row or len(row) < 3: continue
+        ma = str(row[1] or "").strip()
+        ten = str(row[2] or "").strip()
+        if not ma and not ten: continue
+        items.append({
+            "ma_dvkt": ma, "ten_dvkt": ten,
+            "khoa_nhom": str(row[3] or "").strip() if len(row) > 3 else "",
+            "phong_thuc_hien": str(row[4] or "").strip() if len(row) > 4 else "",
+            "ten_bao_hiem": str(row[5] or "").strip() if len(row) > 5 else "",
+            "don_gia": float(row[6] or 0) if len(row) > 6 and row[6] not in (None, "") else 0,
+            "dvt": str(row[7] or "Lần").strip() if len(row) > 7 else "Lần",
+            "nhom_bv": str(row[8] or "").strip() if len(row) > 8 else "",
+            "ngay_ap_dung": str(row[9] or "").strip() if len(row) > 9 else datetime.now().strftime("%Y-%m-%d"),
+            "is_active": str(row[10] if len(row) > 10 else "1").strip() not in ("0", "false", "False"),
+            "is_dup": ma.lower() in exist_ma
+        })
+    return {"items": items}
+
+@app.post("/api/dm/dvkt/import-confirm")
+def confirm_import_dvkt(data: dict, db: Session = Depends(get_db)):
+    count = 0
+    for it in data.get("items", []):
+        ma = (it.get("ma_dvkt") or "").strip()
+        ten = (it.get("ten_dvkt") or "").strip()
+        if not ma and not ten: continue
+        ex = db.query(models.DmDvkt).filter(models.DmDvkt.ma_dvkt == ma).first()
+        if ex:
+            ex.ten_dvkt = ten or ex.ten_dvkt
+            ex.khoa_nhom = it.get("khoa_nhom", "")
+            ex.phong_thuc_hien = it.get("phong_thuc_hien", "")
+            ex.ten_bao_hiem = it.get("ten_bao_hiem", "")
+            ex.don_gia = float(it.get("don_gia") or 0)
+            ex.dvt = it.get("dvt", "Lần")
+            ex.nhom_bv = it.get("nhom_bv", "")
+            ex.ngay_ap_dung = it.get("ngay_ap_dung", "")
+            ex.is_active = bool(it.get("is_active", True))
+        else:
+            db.add(models.DmDvkt(
+                ma_dvkt=ma, ten_dvkt=ten, khoa_nhom=it.get("khoa_nhom", ""),
+                phong_thuc_hien=it.get("phong_thuc_hien", ""), ten_bao_hiem=it.get("ten_bao_hiem", ""),
+                don_gia=float(it.get("don_gia") or 0), dvt=it.get("dvt", "Lần"),
+                nhom_bv=it.get("nhom_bv", ""), ngay_ap_dung=it.get("ngay_ap_dung", ""),
+                is_active=bool(it.get("is_active", True))
+            ))
+        count += 1
+    db.commit()
+    return {"status": "ok", "count": count}
+
+# ==================== API: NƠI ĐK KCB EXCEL ====================
+@app.get("/api/dm/noidk/export")
+def export_noidk(q: str = "", db: Session = Depends(get_db)):
+    query = db.query(models.DmNoiDkKcb)
+    if q:
+        like = f"%{q}%"
+        query = query.filter((models.DmNoiDkKcb.ma_noi_dk.ilike(like)) | (models.DmNoiDkKcb.ten_noi_dk.ilike(like)))
+    rows = query.order_by(models.DmNoiDkKcb.id.asc()).all()
+    data = [[i+1, r.ma_noi_dk, r.ten_noi_dk, 1 if r.is_dung_tuyen else 0] for i, r in enumerate(rows)]
+    return _make_xlsx_response(["STT", "Mã nơi ĐK", "Tên nơi ĐK KCB ban đầu", "Đúng tuyến (1/0)"], data, "Noi_DK_KCB_BD.xlsx", "NoiDKKCB")
+
+@app.post("/api/dm/noidk/import-preview")
+async def preview_import_noidk(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    raw = _read_xlsx_rows(await file.read())
+    exist_ma = {x.ma_noi_dk.strip().lower() for x in db.query(models.DmNoiDkKcb).all() if x.ma_noi_dk}
+    items = []
+    for row in raw:
+        if not row or len(row) < 3: continue
+        ma = str(row[1] or "").strip()
+        ten = str(row[2] or "").strip()
+        if not ma and not ten: continue
+        items.append({
+            "ma_noi_dk": ma, "ten_noi_dk": ten,
+            "is_dung_tuyen": str(row[3] if len(row) > 3 else "1").strip() not in ("0", "false", "False"),
+            "is_dup": ma.lower() in exist_ma
+        })
+    return {"items": items}
+
+@app.post("/api/dm/noidk/import-confirm")
+def confirm_import_noidk(data: dict, db: Session = Depends(get_db)):
+    count = 0
+    for it in data.get("items", []):
+        ma = (it.get("ma_noi_dk") or "").strip()
+        ten = (it.get("ten_noi_dk") or "").strip()
+        if not ma and not ten: continue
+        ex = db.query(models.DmNoiDkKcb).filter(models.DmNoiDkKcb.ma_noi_dk == ma).first()
+        if ex:
+            ex.ten_noi_dk = ten or ex.ten_noi_dk
+            ex.is_dung_tuyen = bool(it.get("is_dung_tuyen", True))
+        else:
+            db.add(models.DmNoiDkKcb(ma_noi_dk=ma, ten_noi_dk=ten, is_dung_tuyen=bool(it.get("is_dung_tuyen", True))))
+        count += 1
+    db.commit()
+    return {"status": "ok", "count": count}
+
+# ==================== API: DANH MỤC MÃ ICD (CRUD + EXCEL) ====================
+@app.post("/api/dm/icd")
+def save_icd(data: dict, db: Session = Depends(get_db)):
+    iid = data.get("id")
+    ma = (data.get("ma_icd") or "").strip()
+    ten = (data.get("ten_icd") or "").strip()
+    if not ma or not ten:
+        raise HTTPException(400, "Mã và tên bệnh không được để trống")
+    if iid:
+        r = db.query(models.DmIcd).get(iid)
+        if not r: raise HTTPException(404)
+        r.ma_icd = ma
+        r.ten_icd = ten
+    else:
+        ex = db.query(models.DmIcd).filter(models.DmIcd.ma_icd == ma).first()
+        if ex:
+            ex.ten_icd = ten
+        else:
+            db.add(models.DmIcd(ma_icd=ma, ten_icd=ten))
+    db.commit()
+    return {"status": "ok"}
+
+@app.delete("/api/dm/icd/{iid}")
+def delete_icd(iid: int, db: Session = Depends(get_db)):
+    r = db.query(models.DmIcd).get(iid)
+    if r:
+        db.delete(r)
+        db.commit()
+    return {"status": "ok"}
+
+@app.get("/api/dm/icd/export")
+def export_icd(q: str = "", db: Session = Depends(get_db)):
+    query = db.query(models.DmIcd)
+    if q:
+        like = f"%{q}%"
+        query = query.filter((models.DmIcd.ma_icd.ilike(like)) | (models.DmIcd.ten_icd.ilike(like)))
+    rows = query.order_by(models.DmIcd.ma_icd.asc()).all()
+    data = [[i+1, r.ma_icd, r.ten_icd] for i, r in enumerate(rows)]
+    return _make_xlsx_response(["STT", "Mã ICD", "Tên bệnh"], data, "Danh_muc_ICD.xlsx", "ICD")
+
+@app.post("/api/dm/icd/import-preview")
+async def preview_import_icd(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    raw = _read_xlsx_rows(await file.read())
+    exist_ma = {x.ma_icd.strip().lower() for x in db.query(models.DmIcd).all() if x.ma_icd}
+    items = []
+    for row in raw:
+        if not row or len(row) < 3: continue
+        ma = str(row[1] or "").strip()
+        ten = str(row[2] or "").strip()
+        if not ma and not ten: continue
+        items.append({"ma_icd": ma, "ten_icd": ten, "is_dup": ma.lower() in exist_ma})
+    return {"items": items}
+
+@app.post("/api/dm/icd/import-confirm")
+def confirm_import_icd(data: dict, db: Session = Depends(get_db)):
+    count = 0
+    for it in data.get("items", []):
+        ma = (it.get("ma_icd") or "").strip()
+        ten = (it.get("ten_icd") or "").strip()
+        if not ma or not ten: continue
+        ex = db.query(models.DmIcd).filter(models.DmIcd.ma_icd == ma).first()
+        if ex:
+            ex.ten_icd = ten
+        else:
+            db.add(models.DmIcd(ma_icd=ma, ten_icd=ten))
+        count += 1
+    db.commit()
+    return {"status": "ok", "count": count}
+
+# ==================== API: KCB DETAIL, LOCK, DELETE ====================
+@app.get("/api/kcb/{kcb_id}")
+def get_kcb_detail(kcb_id: int, db: Session = Depends(get_db)):
+    r = db.query(models.KcbDotKham).get(kcb_id)
+    if not r:
+        raise HTTPException(404)
+    return {
+        "id": r.id, "ngay_kham": r.ngay_kham, "gio_kham": r.gio_kham or "",
+        "ho_ten_bn": r.ho_ten_bn, "nam_sinh": r.nam_sinh or "", "gioi_tinh": r.gioi_tinh or "Nam",
+        "cap_bac": r.cap_bac or "", "chuc_vu": r.chuc_vu or "", "don_vi_bn": r.don_vi_bn or "",
+        "so_the_bhyt": r.so_the_bhyt or "", "noi_dk_kcb_ten": r.noi_dk_kcb_ten or "",
+        "trieu_chung": r.trieu_chung or "", "bac_si_ten": r.bac_si_ten or "",
+        "ma_icd": r.ma_icd or "", "ten_icd": r.ten_icd or "", "chan_doan": r.chan_doan or "",
+        "is_locked": bool(r.is_locked), "tong_cong": r.tong_cong or 0,
+        "dvkt": [{"ma_dvkt": d.ma_dvkt, "ten_dvkt": d.ten_dvkt, "dvt": d.dvt, "so_luong": d.so_luong, "don_gia": d.don_gia} for d in r.dvkt_ct],
+        "thuoc": [{"ten_thuoc": t.ten_thuoc, "cach_dung": t.cach_dung, "dvt": t.dvt, "so_luong": t.so_luong, "don_gia": t.don_gia} for t in r.thuoc_ct],
+    }
+
+@app.post("/api/kcb/{kcb_id}/toggle-lock")
+def toggle_lock_kcb(kcb_id: int, db: Session = Depends(get_db)):
+    r = db.query(models.KcbDotKham).get(kcb_id)
+    if not r:
+        raise HTTPException(404)
+    r.is_locked = not bool(r.is_locked)
+    db.commit()
+    return {"status": "ok", "is_locked": r.is_locked}
+
+@app.delete("/api/kcb/{kcb_id}")
+def delete_kcb(kcb_id: int, db: Session = Depends(get_db)):
+    r = db.query(models.KcbDotKham).get(kcb_id)
+    if not r:
+        raise HTTPException(404)
+    if r.is_locked:
+        raise HTTPException(400, "Hồ sơ đang bị khóa, không thể xóa!")
+    db.delete(r)
+    db.commit()
+    return {"status": "ok"}
+
+# ==================== TRANG & API: KHO THUỐC & BÁO CÁO NHẬP - XUẤT ====================
+@app.get("/khothuoc", response_class=HTMLResponse)
+def page_khothuoc(request: Request):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(url="/login", status_code=302)
+    return templates.TemplateResponse(request=request, name="khothuoc.html", context={"user": user})
+
+@app.get("/api/khothuoc")
+def list_khothuoc(exp: str = "all", q: str = "", db: Session = Depends(get_db)):
+    from datetime import timedelta
+    query = db.query(models.DmThuoc)
+    if q:
+        like = f"%{q}%"
+        query = query.filter((models.DmThuoc.ten_thuoc.ilike(like)) | (models.DmThuoc.hoat_chat.ilike(like)))
+    rows = query.order_by(models.DmThuoc.ten_thuoc.asc()).all()
+    today = datetime.now().date()
+    result = []
+    for r in rows:
+        days_left = None
+        if r.han_sd:
+            try:
+                hsd = datetime.strptime(r.han_sd[:10], "%Y-%m-%d").date()
+                days_left = (hsd - today).days
+            except Exception:
+                try:
+                    hsd = datetime.strptime(r.han_sd[:10], "%d/%m/%Y").date()
+                    days_left = (hsd - today).days
+                except Exception:
+                    days_left = None
+        if exp == "7" and (days_left is None or days_left > 7): continue
+        if exp == "30" and (days_left is None or days_left > 30): continue
+        if exp == "90" and (days_left is None or days_left > 90): continue
+        sl = float(r.ton_kho or 0)
+        dg = float(r.don_gia or 0)
+        result.append({
+            "id": r.id, "ten_thuoc": r.ten_thuoc, "hoat_chat": r.hoat_chat or "",
+            "dvt": r.dvt or "", "cach_dung": r.cach_dung or "",
+            "ngay_nhap": r.ngay_nhap or "", "ton_kho": sl, "don_gia": dg,
+            "thanh_tien": sl * dg, "han_sd": r.han_sd or "", "days_left": days_left
+        })
+    return result
+
+@app.get("/api/khothuoc/baocao")
+def baocao_nhap_xuat(from_date: str = "", to_date: str = "", db: Session = Depends(get_db)):
+    nhap_map = {}
+    xuat_map = {}
+    pn_q = db.query(models.PhieuNhapKho)
+    if from_date: pn_q = pn_q.filter(models.PhieuNhapKho.ngay_thang >= from_date)
+    if to_date: pn_q = pn_q.filter(models.PhieuNhapKho.ngay_thang <= to_date)
+    for pn in pn_q.all():
+        for ct in pn.chi_tiet:
+            k = ct.ten_hang.strip()
+            nhap_map[k] = nhap_map.get(k, 0) + float(ct.so_luong or 0)
+
+    kcb_q = db.query(models.KcbDotKham)
+    if from_date: kcb_q = kcb_q.filter(models.KcbDotKham.ngay_kham >= from_date)
+    if to_date: kcb_q = kcb_q.filter(models.KcbDotKham.ngay_kham <= to_date)
+    for dk in kcb_q.all():
+        for t in dk.thuoc_ct:
+            k = t.ten_thuoc.strip()
+            xuat_map[k] = xuat_map.get(k, 0) + float(t.so_luong or 0)
+
+    names = sorted(set(list(nhap_map.keys()) + list(xuat_map.keys())))
+    items = []
+    for name in names:
+        t = db.query(models.DmThuoc).filter(models.DmThuoc.ten_thuoc == name).first()
+        n = nhap_map.get(name, 0)
+        x = xuat_map.get(name, 0)
+        items.append({
+            "ten_thuoc": name,
+            "dvt": t.dvt if t else "",
+            "nhap": n,
+            "xuat": x,
+            "ton_hien_tai": float(t.ton_kho or 0) if t else 0
+        })
+    return items
+
+@app.get("/api/khothuoc/baocao/export")
+def export_baocao_nhap_xuat(from_date: str = "", to_date: str = "", db: Session = Depends(get_db)):
+    items = baocao_nhap_xuat(from_date=from_date, to_date=to_date, db=db)
+    data = [[i+1, r["ten_thuoc"], r["dvt"], r["nhap"], r["xuat"], r["ton_hien_tai"]] for i, r in enumerate(items)]
+    return _make_xlsx_response(["STT", "Tên thuốc", "ĐVT", "SL Nhập", "SL Xuất", "SL Tồn hiện tại"], data, "Bao_cao_Nhap_Xuat_Thuoc.xlsx", "BaoCao")

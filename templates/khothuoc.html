@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h3 style="margin-top:0; color:#0c4a6e;">KHO THUỐC & BÁO CÁO NHẬP - XUẤT</h3>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="openTab('tab_ton', this)">Tồn kho & Hạn sử dụng</button>
+    <button class="tab-btn" onclick="openTab('tab_bc', this)">Báo cáo Nhập - Xuất</button>
+  </div>
+
+  <!-- TAB TỒN KHO -->
+  <div id="tab_ton" class="tab-pane active">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
+      <select id="f_exp" onchange="loadKhoThuoc()">
+        <option value="all">Hạn sử dụng: Tất cả</option>
+        <option value="7">Hạn sử dụng &lt; 1 tuần</option>
+        <option value="30">Hạn sử dụng &lt; 1 tháng</option>
+        <option value="90">Hạn sử dụng &lt; 3 tháng</option>
+      </select>
+      <input id="f_q" placeholder="Tìm tên thuốc / hoạt chất..." style="width:240px;" oninput="loadKhoThuoc()">
+      <button class="btn" onclick="loadKhoThuoc()">🔍 Lọc</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>STT</th><th>Tên thuốc</th><th>Hoạt chất</th><th>ĐVT</th><th>Cách dùng</th><th>Ngày nhập</th><th>SL tồn</th><th>Đơn giá</th><th>Thành tiền</th><th>Hạn sử dụng</th></tr>
+        </thead>
+        <tbody id="kt_tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB BÁO CÁO NHẬP XUẤT -->
+  <div id="tab_bc" class="tab-pane">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
+      <label>Từ ngày <input id="bc_from" type="date"></label>
+      <label>Đến ngày <input id="bc_to" type="date"></label>
+      <button class="btn" onclick="loadBaoCao()">📊 Xem báo cáo</button>
+      <button class="btn btn-secondary" onclick="exportBaoCao()">📤 Xuất Excel</button>
+      <button class="btn btn-secondary" onclick="window.print()">🖨 In báo cáo</button>
+    </div>
+    <table>
+      <thead><tr><th>STT</th><th>Tên thuốc</th><th>ĐVT</th><th>SL Nhập</th><th>SL Xuất</th><th>SL Tồn hiện tại</th></tr></thead>
+      <tbody id="bc_tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+function openTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+async function loadKhoThuoc() {
+  const exp = document.getElementById('f_exp').value;
+  const q = document.getElementById('f_q').value;
+  const rows = await fetch(`/api/khothuoc?exp=${exp}&q=${encodeURIComponent(q)}`).then(r=>r.json());
+  document.getElementById('kt_tbody').innerHTML = rows.map((r, i) => {
+    let style = '';
+    if (r.days_left !== null && r.days_left <= 7) style = 'background:#fee2e2;';
+    else if (r.days_left !== null && r.days_left <= 30) style = 'background:#fef3c7;';
+    return `<tr style="${style}">
+      <td style="text-align:center;">${i+1}</td>
+      <td>${r.ten_thuoc}</td><td>${r.hoat_chat}</td><td>${r.dvt}</td><td>${r.cach_dung}</td>
+      <td>${r.ngay_nhap}</td><td style="text-align:right;">${r.ton_kho}</td>
+      <td style="text-align:right;">${Number(r.don_gia).toLocaleString()}</td>
+      <td style="text-align:right;">${Number(r.thanh_tien).toLocaleString()}</td>
+      <td>${r.han_sd}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function loadBaoCao() {
+  const f = document.getElementById('bc_from').value;
+  const t = document.getElementById('bc_to').value;
+  const rows = await fetch(`/api/khothuoc/baocao?from_date=${f}&to_date=${t}`).then(r=>r.json());
+  document.getElementById('bc_tbody').innerHTML = rows.map((r, i) => `
+    <tr>
+      <td style="text-align:center;">${i+1}</td>
+      <td>${r.ten_thuoc}</td><td>${r.dvt}</td>
+      <td style="text-align:right;">${r.nhap}</td>
+      <td style="text-align:right;">${r.xuat}</td>
+      <td style="text-align:right;">${r.ton_hien_tai}</td>
+    </tr>`).join('');
+}
+
+function exportBaoCao() {
+  const f = document.getElementById('bc_from').value;
+  const t = document.getElementById('bc_to').value;
+  window.location = `/api/khothuoc/baocao/export?from_date=${f}&to_date=${t}`;
+}
+
+const today = new Date().toISOString().slice(0,10);
+document.getElementById('bc_from').value = today.slice(0,8) + '01';
+document.getElementById('bc_to').value = today;
+loadKhoThuoc();
+loadBaoCao();
+</script>
+{% endblock %}
