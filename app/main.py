@@ -2050,3 +2050,58 @@ def print_baocao_kcb_thuoc(request: Request, from_date: str = "", to_date: str =
             "nam_str": now.strftime("%Y"),
         }
     )
+
+
+@app.get("/baocao/chuyentuyen/print", response_class=HTMLResponse)
+def print_baocao_chuyentuyen(
+    request: Request,
+    from_date: str = "",
+    to_date: str = "",
+    tuyen: str = "all",
+    benh_vien: str = "",
+    bac_si: str = "",
+    don_vi: str = "",
+    db: Session = Depends(get_db)
+):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(url="/login", status_code=302)
+    rows = _query_chuyentuyen_rows(from_date, to_date, tuyen, benh_vien, bac_si, don_vi, db)
+    cfg = db.query(models.DonViConfig).first()
+    now = datetime.now()
+    province = _extract_province(cfg.dia_chi if cfg else "")
+    _, _, period_label = _resolve_period("range", from_date, to_date, 0, 0, now.year)
+    items = [
+        {
+            "stt": i + 1,
+            "ma_kcb": r.ma_kcb or "",
+            "ngay_kham": r.ngay_kham or "",
+            "ho_ten_bn": r.ho_ten_bn or "",
+            "nam_sinh": r.nam_sinh or "",
+            "cap_bac": r.cap_bac or "",
+            "don_vi_bn": r.don_vi_bn or "",
+            "ct_chan_doan": r.ct_chan_doan or r.chan_doan or "",
+            "ct_tinh_trang": r.ct_tinh_trang or "",
+            "ct_phuong_tien": r.ct_phuong_tien or "",
+            "ct_thoi_gian": (r.ct_thoi_gian or "").replace("T", " "),
+            "ct_benh_vien": r.ct_benh_vien or "",
+            "ct_dung_tuyen": True if r.ct_dung_tuyen is None else bool(r.ct_dung_tuyen),
+            "ct_bac_si": r.ct_bac_si or r.bac_si_ten or "",
+        }
+        for i, r in enumerate(rows)
+    ]
+    return templates.TemplateResponse(
+        request=request,
+        name="print_baocao_chuyentuyen.html",
+        context={
+            "items": items,
+            "total_count": len(items),
+            "period_label": period_label,
+            "cfg": cfg,
+            "user": user,
+            "province": province,
+            "ngay_str": now.strftime("%d"),
+            "thang_str": now.strftime("%m"),
+            "nam_str": now.strftime("%Y"),
+        }
+    )

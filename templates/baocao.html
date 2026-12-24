@@ -39,7 +39,7 @@
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
         <button type="button" class="btn" onclick="loadChuyenTuyen()">📊 Xem báo cáo</button>
         <button type="button" class="btn btn-success" onclick="exportChuyenTuyen()">📤 Xuất Excel</button>
-        <button type="button" class="btn btn-secondary" onclick="window.print()">🖨 In báo cáo</button>
+        <button type="button" class="btn btn-secondary" onclick="printChuyenTuyenReport()">🖨 In báo cáo (A4 ngang)</button>
       </div>
       <div id="rep_summary" style="font-size:13px; color:#334155; margin-bottom:8px;">Tổng cộng: <b>0</b> lượt chuyển tuyến</div>
       <div style="overflow-x:auto;">
@@ -196,6 +196,10 @@ async function loadChuyenTuyen() {
 
 function exportChuyenTuyen() {
   window.location = '/api/baocao/chuyentuyen/export?' + getCtParams().toString();
+}
+
+function printChuyenTuyenReport() {
+  window.open('/baocao/chuyentuyen/print?' + getCtParams().toString(), '_blank');
 }
 
 function onDvktModeChange() {
