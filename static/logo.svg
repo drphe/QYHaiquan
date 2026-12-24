@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="circleClip">
+      <circle cx="256" cy="256" r="244"/>
+    </clipPath>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0A2A5E"/>
+      <stop offset="100%" stop-color="#1E3A6E"/>
+    </linearGradient>
+    <linearGradient id="heartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E3F2FD"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFD54F"/>
+      <stop offset="50%" stop-color="#F9A825"/>
+      <stop offset="100%" stop-color="#C77800"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Nền tròn được clip gọn trong viền -->
+  <g clip-path="url(#circleClip)">
+    <rect width="512" height="512" fill="url(#bgGrad)"/>
+    <!-- Sóng biển phía dưới -->
+    <path d="M0 360 Q64 335 128 360 T256 360 T384 360 T512 360 L512 512 L0 512 Z"
+          fill="#1E88E5" opacity="0.55"/>
+    <path d="M0 390 Q64 365 128 390 T256 390 T384 390 T512 390 L512 512 L0 512 Z"
+          fill="#1565C0" opacity="0.7"/>
+    <path d="M0 420 Q64 400 128 420 T256 420 T384 420 T512 420 L512 512 L0 512 Z"
+          fill="#0D47A1" opacity="0.88"/>
+  </g>
+
+  <!-- Viền vàng ngoài -->
+  <circle cx="256" cy="256" r="246" fill="none" stroke="url(#goldGrad)" stroke-width="12"/>
+  <circle cx="256" cy="256" r="230" fill="none" stroke="#F9A825" stroke-width="2.5" opacity="0.75"/>
+
+  <!-- Mỏ neo (vẽ sau trái tim, đã dịch hợp lý để không bị che hết móc neo) -->
+  <g fill="none" stroke="url(#goldGrad)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="256" y1="108" x2="256" y2="185"/>
+    <circle cx="256" cy="96" r="13"/>
+    <line x1="210" y1="132" x2="302" y2="132"/>
+    <path d="M135 280 Q150 365 256 395 Q362 365 377 280"/>
+  </g>
+
+  <!-- Ngôi sao vàng trên đỉnh (đặt trên vòng neo, không đè lên nhau) -->
+  <polygon points="256,22 267,54 301,54 273,74 284,106 256,86 228,106 239,74 211,54 245,54"
+           fill="url(#goldGrad)" stroke="#8a5a00" stroke-width="1.5"/>
+
+  <!-- Trái tim y tế trung tâm -->
+  <path d="M256 385
+           C 200 338, 134 290, 134 225
+           C 134 182, 167 154, 206 154
+           C 229 154, 246 167, 256 184
+           C 266 167, 283 154, 306 154
+           C 345 154, 378 182, 378 225
+           C 378 290, 312 338, 256 385 Z"
+        fill="url(#heartGrad)" stroke="#0A2A5E" stroke-width="4"/>
+
+  <!-- Dấu thập đỏ y tế trên trái tim -->
+  <rect x="240" y="210" width="32" height="86" rx="6" fill="#E53935"/>
+  <rect x="213" y="237" width="86" height="32" rx="6" fill="#E53935"/>
+
+  <!-- Chữ QY HẢI QUÂN (kéo lên 458 để cách viền đẹp) -->
+  <text x="256" y="458" text-anchor="middle"
+        font-family="Arial Black, Arial, sans-serif"
+        font-size="31" font-weight="900"
+        fill="#FFD54F" stroke="#7A4F00" stroke-width="1.5"
+        letter-spacing="1.5">QY HẢI QUÂN</text>
+</svg>

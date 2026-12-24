@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+    <h3 style="margin:0; color:#0c4a6e;">DANH SÁCH CÁN BỘ, NHÂN VIÊN</h3>
+    <div style="position:relative;">
+      <button class="btn btn-secondary" onclick="toggleColMenu()">⚙ Tùy chọn cột hiển thị ▾</button>
+      <div id="colMenu" style="display:none; position:absolute; right:0; top:34px; z-index:50; background:#fff; border:1px solid #94a3b8; border-radius:4px; padding:10px; width:210px; box-shadow:0 4px 12px rgba(0,0,0,0.15); font-size:13px;"></div>
+    </div>
+  </div>
+
+  <!-- Bộ lọc & Thanh nút chức năng -->
+  <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#f8fafc; padding:10px; border:1px solid #cbd5e1; border-radius:4px; margin-bottom:10px;">
+    <input id="f_don_vi" placeholder="Đơn vị (ĐVCT)..." style="width:155px;" onkeydown="if(event.key==='Enter') loadData(1)">
+    <input id="f_cap_bac" placeholder="Cấp bậc..." style="width:125px;" onkeydown="if(event.key==='Enter') loadData(1)">
+    <input id="f_chuc_vu" placeholder="Chức vụ..." style="width:140px;" onkeydown="if(event.key==='Enter') loadData(1)">
+    <input id="f_ho_ten" placeholder="Nhập họ và tên..." style="width:190px;" onkeydown="if(event.key==='Enter') loadData(1)">
+    <button class="btn" onclick="loadData(1)">🔍 Tìm kiếm</button>
+    <button class="btn btn-success" onclick="openAddForm()">➕ Thêm</button>
+    <button class="btn btn-secondary" onclick="editSelected()">✏️ Sửa</button>
+    <button class="btn btn-danger" onclick="deleteSelected()">🗑 Xóa</button>
+    <button class="btn btn-secondary" onclick="document.getElementById('excelFile').click()">📥 Nhập Excel</button>
+    <input type="file" id="excelFile" accept=".xlsx" style="display:none;" onchange="importExcel(this)">
+    <button class="btn btn-secondary" onclick="exportExcel()">📤 Xuất Excel</button>
+  </div>
+
+  <!-- Dòng thêm người / sửa người (bấm vào sẽ sổ ra form) -->
+  <div style="border:1px solid #0284c7; border-radius:4px; margin-bottom:10px; overflow:hidden;">
+    <div onclick="toggleFormBar()" style="background:#e0f2fe; color:#0c4a6e; padding:8px 12px; font-weight:600; cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
+      <span id="formBarTitle">➕ Nhấn vào đây để thêm mới Cán bộ, nhân viên</span>
+      <span id="formBarArrow">▼</span>
+    </div>
+    <div id="formContainer" style="display:none; padding:12px; background:#fff;">
+      <input type="hidden" id="cb_id">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:8px;">
+        <label>Họ và tên *<input id="cb_ho_ten" style="width:100%;"></label>
+        <label>Ngày sinh<input id="cb_ngay_sinh" placeholder="dd/mm/yyyy" style="width:100%;"></label>
+        <label>Giới
+          <select id="cb_gioi_tinh" style="width:100%;">
+            <option value="Nam">Nam</option>
+            <option value="Nữ">Nữ</option>
+          </select>
+        </label>
+        <label>Ngày nhập ngũ<input id="cb_ngay_nhap_ngu" placeholder="dd/mm/yyyy" style="width:100%;"></label>
+        <label>Cấp bậc<input id="cb_cap_bac" style="width:100%;"></label>
+        <label>Chức vụ<input id="cb_chuc_vu" style="width:100%;"></label>
+        <label>ĐVCT (Đơn vị)<input id="cb_don_vi" style="width:100%;"></label>
+        <label>Phòng/Ban<input id="cb_phong_ban" style="width:100%;"></label>
+        <label>Địa chỉ<input id="cb_dia_chi" style="width:100%;"></label>
+        <label>Số điện thoại<input id="cb_so_dien_thoai" style="width:100%;"></label>
+        <label>Số BHYT<input id="cb_so_bhyt" style="width:100%;"></label>
+        <label>Giá trị thẻ từ<input id="cb_the_tu" placeholder="dd/mm/yyyy" style="width:100%;"></label>
+        <label>Giá trị thẻ đến<input id="cb_the_den" placeholder="dd/mm/yyyy" style="width:100%;"></label>
+        <label>Mã nơi ĐKKCB BĐ<input id="cb_ma_noi_dk_kcb" style="width:100%;"></label>
+      </div>
+      <div style="margin-top:10px; display:flex; gap:8px;">
+        <button class="btn btn-success" onclick="saveCanBo()">💾 Lưu thông tin</button>
+        <button class="btn btn-secondary" onclick="clearForm(true)">Đóng / Hủy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bảng danh sách -->
+  <div style="overflow-x:auto; max-height:60vh; border:1px solid #cbd5e1;">
+    <table style="margin-top:0; white-space:nowrap;">
+      <thead id="cb_thead"></thead>
+      <tbody id="cb_tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- Phân trang -->
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:13px;">
+    <div id="pageInfo">Tổng: 0 dòng</div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button class="btn btn-secondary" onclick="changePage(-1)">◀ Trước</button>
+      <span id="pageNum">Trang 1 / 1</span>
+      <button class="btn btn-secondary" onclick="changePage(1)">Sau ▶</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLUMNS = [
+  { key: 'stt', label: 'STT', visible: true },
+  { key: 'ho_ten', label: 'Họ và tên', visible: true },
+  { key: 'ngay_sinh', label: 'Ngày sinh', visible: true },
+  { key: 'gioi_tinh', label: 'Giới', visible: true },
+  { key: 'ngay_nhap_ngu', label: 'Ngày nhập ngũ', visible: true },
+  { key: 'cap_bac', label: 'Cấp bậc', visible: true },
+  { key: 'chuc_vu', label: 'Chức vụ', visible: true },
+  { key: 'don_vi', label: 'ĐVCT', visible: true },
+  { key: 'phong_ban', label: 'Phòng/Ban', visible: true },
+  { key: 'dia_chi', label: 'Địa chỉ', visible: true },
+  { key: 'so_dien_thoai', label: 'Số điện thoại', visible: true },
+  { key: 'so_bhyt', label: 'Số BHYT', visible: true },
+  { key: 'the_tu', label: 'Giá trị thẻ từ', visible: true },
+  { key: 'the_den', label: 'Giá trị thẻ đến', visible: true },
+  { key: 'ma_noi_dk_kcb', label: 'Mã nơi ĐKKCB BĐ', visible: true },
+];
+
+let currentPage = 1;
+const PAGE_SIZE = 50;
+let totalRows = 0;
+let currentItems = [];
+let selectedId = null;
+
+function renderColMenu() {
+  const menu = document.getElementById('colMenu');
+  menu.innerHTML = COLUMNS.map((c, idx) => `
+    <label style="display:flex; align-items:center; gap:6px; padding:3px 0; cursor:pointer;">
+      <input type="checkbox" ${c.visible ? 'checked' : ''} onchange="toggleCol(${idx}, this.checked)">
+      <span>${c.label}</span>
+    </label>
+  `).join('');
+}
+
+function toggleColMenu() {
+  const m = document.getElementById('colMenu');
+  m.style.display = (m.style.display === 'none' || !m.style.display) ? 'block' : 'none';
+}
+
+function toggleCol(idx, checked) {
+  COLUMNS[idx].visible = checked;
+  renderTable();
+}
+
+function toggleFormBar(forceOpen) {
+  const c = document.getElementById('formContainer');
+  const arrow = document.getElementById('formBarArrow');
+  const isOpen = c.style.display === 'block';
+  const next = forceOpen !== undefined ? forceOpen : !isOpen;
+  c.style.display = next ? 'block' : 'none';
+  arrow.innerText = next ? '▲' : '▼';
+}
+
+function openAddForm() {
+  clearForm(false);
+  document.getElementById('formBarTitle').innerText = '➕ Thêm mới Cán bộ, nhân viên';
+  toggleFormBar(true);
+  document.getElementById('cb_ho_ten').focus();
+}
+
+function clearForm(closeBar) {
+  ['cb_id','cb_ho_ten','cb_ngay_sinh','cb_ngay_nhap_ngu','cb_cap_bac','cb_chuc_vu','cb_don_vi','cb_phong_ban','cb_dia_chi','cb_so_dien_thoai','cb_so_bhyt','cb_the_tu','cb_the_den','cb_ma_noi_dk_kcb'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('cb_gioi_tinh').value = 'Nam';
+  document.getElementById('formBarTitle').innerText = '➕ Nhấn vào đây để thêm mới Cán bộ, nhân viên';
+  if (closeBar) toggleFormBar(false);
+}
+
+function fillForm(item) {
+  document.getElementById('cb_id').value = item.id;
+  document.getElementById('cb_ho_ten').value = item.ho_ten || '';
+  document.getElementById('cb_ngay_sinh').value = item.ngay_sinh || '';
+  document.getElementById('cb_gioi_tinh').value = item.gioi_tinh || 'Nam';
+  document.getElementById('cb_ngay_nhap_ngu').value = item.ngay_nhap_ngu || '';
+  document.getElementById('cb_cap_bac').value = item.cap_bac || '';
+  document.getElementById('cb_chuc_vu').value = item.chuc_vu || '';
+  document.getElementById('cb_don_vi').value = item.don_vi || '';
+  document.getElementById('cb_phong_ban').value = item.phong_ban || '';
+  document.getElementById('cb_dia_chi').value = item.dia_chi || '';
+  document.getElementById('cb_so_dien_thoai').value = item.so_dien_thoai || '';
+  document.getElementById('cb_so_bhyt').value = item.so_bhyt || '';
+  document.getElementById('cb_the_tu').value = item.the_tu || '';
+  document.getElementById('cb_the_den').value = item.the_den || '';
+  document.getElementById('cb_ma_noi_dk_kcb').value = item.ma_noi_dk_kcb || '';
+  document.getElementById('formBarTitle').innerText = '✏️ Đang sửa: ' + item.ho_ten;
+  toggleFormBar(true);
+}
+
+function getFilterParams() {
+  const params = new URLSearchParams();
+  const dv = document.getElementById('f_don_vi').value.trim();
+  const cb = document.getElementById('f_cap_bac').value.trim();
+  const cv = document.getElementById('f_chuc_vu').value.trim();
+  const ht = document.getElementById('f_ho_ten').value.trim();
+  if (dv) params.set('don_vi', dv);
+  if (cb) params.set('cap_bac', cb);
+  if (cv) params.set('chuc_vu', cv);
+  if (ht) params.set('q', ht);
+  return params;
+}
+
+async function loadData(page = 1) {
+  currentPage = page;
+  const params = getFilterParams();
+  params.set('page', currentPage);
+  params.set('page_size', PAGE_SIZE);
+  const res = await fetch('/api/canbo?' + params.toString()).then(r => r.json());
+  totalRows = res.total;
+  currentItems = res.items;
+  selectedId = null;
+  renderTable();
+  const totalPages = Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
+  document.getElementById('pageInfo').innerText = `Tổng: ${totalRows} dòng (50 dòng/trang)`;
+  document.getElementById('pageNum').innerText = `Trang ${currentPage} / ${totalPages}`;
+}
+
+function changePage(delta) {
+  const totalPages = Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
+  const next = currentPage + delta;
+  if (next < 1 || next > totalPages) return;
+  loadData(next);
+}
+
+function renderTable() {
+  const visCols = COLUMNS.filter(c => c.visible);
+  document.getElementById('cb_thead').innerHTML = '<tr>' + visCols.map(c => `<th>${c.label}</th>`).join('') + '</tr>';
+  const tb = document.getElementById('cb_tbody');
+  if (!currentItems.length) {
+    tb.innerHTML = `<tr><td colspan="${visCols.length}" style="text-align:center; padding:16px; color:#64748b;">Chưa có dữ liệu</td></tr>`;
+    return;
+  }
+  const offset = (currentPage - 1) * PAGE_SIZE;
+  tb.innerHTML = currentItems.map((item, idx) => {
+    const isSel = item.id === selectedId;
+    const bg = isSel ? 'background:#bae6fd;' : '';
+    const cells = visCols.map(c => {
+      if (c.key === 'stt') return `<td style="text-align:center;">${offset + idx + 1}</td>`;
+      return `<td>${item[c.key] || ''}</td>`;
+    }).join('');
+    return `<tr style="cursor:pointer; ${bg}" onclick="selectRow(${item.id})" ondblclick='fillForm(${JSON.stringify(item)})'>${cells}</tr>`;
+  }).join('');
+}
+
+function selectRow(id) {
+  selectedId = id;
+  renderTable();
+}
+
+function editSelected() {
+  if (!selectedId) { alert('Vui lòng chọn 1 dòng cán bộ trong bảng để sửa!'); return; }
+  const item = currentItems.find(x => x.id === selectedId);
+  if (item) fillForm(item);
+}
+
+async function saveCanBo() {
+  const ho_ten = document.getElementById('cb_ho_ten').value.trim();
+  if (!ho_ten) { alert('Vui lòng nhập Họ và tên!'); return; }
+  const id = document.getElementById('cb_id').value;
+  const payload = {
+    id: id ? parseInt(id) : null,
+    ho_ten,
+    ngay_sinh: document.getElementById('cb_ngay_sinh').value.trim(),
+    gioi_tinh: document.getElementById('cb_gioi_tinh').value,
+    ngay_nhap_ngu: document.getElementById('cb_ngay_nhap_ngu').value.trim(),
+    cap_bac: document.getElementById('cb_cap_bac').value.trim(),
+    chuc_vu: document.getElementById('cb_chuc_vu').value.trim(),
+    don_vi: document.getElementById('cb_don_vi').value.trim(),
+    phong_ban: document.getElementById('cb_phong_ban').value.trim(),
+    dia_chi: document.getElementById('cb_dia_chi').value.trim(),
+    so_dien_thoai: document.getElementById('cb_so_dien_thoai').value.trim(),
+    so_bhyt: document.getElementById('cb_so_bhyt').value.trim(),
+    the_tu: document.getElementById('cb_the_tu').value.trim(),
+    the_den: document.getElementById('cb_the_den').value.trim(),
+    ma_noi_dk_kcb: document.getElementById('cb_ma_noi_dk_kcb').value.trim(),
+  };
+  const res = await fetch('/api/canbo', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) { alert('Lỗi khi lưu thông tin cán bộ!'); return; }
+  clearForm(true);
+  loadData(currentPage);
+}
+
+async function deleteSelected() {
+  if (!selectedId) { alert('Vui lòng chọn 1 dòng cán bộ trong bảng để xóa!'); return; }
+  if (!confirm('Bạn có chắc muốn xóa cán bộ đã chọn?')) return;
+  await fetch('/api/canbo/' + selectedId, { method: 'DELETE' });
+  loadData(currentPage);
+}
+
+function exportExcel() {
+  const params = getFilterParams();
+  window.location.href = '/api/canbo/export?' + params.toString();
+}
+
+async function importExcel(input) {
+  if (!input.files || !input.files[0]) return;
+  const fd = new FormData();
+  fd.append('file', input.files[0]);
+  const res = await fetch('/api/canbo/import', { method: 'POST', body: fd });
+  input.value = '';
+  if (!res.ok) { alert('Lỗi nhập file Excel! Hãy kiểm tra đúng định dạng cột.'); return; }
+  const data = await res.json();
+  alert(`Đã nhập thành công ${data.imported} cán bộ!`);
+  loadData(1);
+}
+
+renderColMenu();
+loadData(1);
+</script>
+{% endblock %}

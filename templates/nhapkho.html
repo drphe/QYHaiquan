@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="padding:0; overflow:hidden; border:2px solid #0369a1;">
+  <div style="background:#0369a1; color:#fff; text-align:center; padding:8px; font-weight:bold; font-size:17px; letter-spacing:1px;">
+    PHIẾU NHẬP KHO
+  </div>
+  <div style="padding:12px; background:#e2e8f0;">
+    <div style="display:grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; font-size:12px;">
+      <div><label>KHO NHẬP</label><select id="nk_kho" style="width:100%;"></select></div>
+      <div><label>LOẠI NHẬP</label>
+        <select id="nk_loai" style="width:100%;">
+          <option value="Nhập kho">Nhập kho</option>
+          <option value="Nhập hoàn trả">Nhập hoàn trả</option>
+          <option value="Nhập viện trợ">Nhập viện trợ</option>
+        </select>
+      </div>
+      <div><label>SỐ CT</label><input id="nk_soct" style="width:100%;"></div>
+      <div><label>NGÀY THÁNG / GIỜ</label>
+        <div style="display:flex; gap:4px;">
+          <input id="nk_ngay" type="date" style="width:65%;">
+          <input id="nk_gio" type="time" style="width:35%;">
+        </div>
+      </div>
+
+      <div><label>NGƯỜI NHẬP HÀNG</label><input id="nk_nguoinhap" style="width:100%;"></div>
+      <div><label>Đ/CHỈ NHẬP</label><input id="nk_dcnhap" style="width:100%;"></div>
+      <div><label><input type="checkbox" id="nk_theohd"> THEO HÓA ĐƠN SỐ</label><input id="nk_sohd" style="width:100%;"></div>
+      <div><label>NGÀY HÓA ĐƠN</label><input id="nk_ngayhd" type="date" style="width:100%;"></div>
+
+      <div><label>CỦA NHÀ CUNG CẤP/ĐƠN VỊ</label><input id="nk_ncc" style="width:100%;"></div>
+      <div><label>Đ.C NHÀ CC</label><input id="nk_dcncc" style="width:100%;"></div>
+      <div><label>GHI CHÚ (LÝ DO)</label><input id="nk_ghichu" style="width:100%;"></div>
+      <div><label>HỌ TÊN NGƯỜI NHẬN</label><input id="nk_nguoinhan" style="width:100%;"></div>
+
+      <div><label>NGƯỜI LẬP PHIẾU</label><input id="nk_nguoilap" style="width:100%;"></div>
+      <div><label>T.T ĐƠN VỊ</label><input id="nk_ttdv" style="width:100%;"></div>
+    </div>
+  </div>
+
+  <div style="overflow-x:auto; padding:8px;">
+    <table style="margin-top:0;">
+      <thead>
+        <tr>
+          <th style="width:36px;">STT</th>
+          <th style="width:45px;">Xóa</th>
+          <th style="width:90px;">LOẠI</th>
+          <th style="min-width:220px;">TÊN THUỐC/VẬT TƯ/TRANG BỊ</th>
+          <th>HOẠT CHẤT (NẾU LÀ THUỐC)</th>
+          <th>CÁCH DÙNG</th>
+          <th style="width:65px;">ĐVT</th>
+          <th style="width:70px;">SL</th>
+          <th style="width:100px;">Đ.GIÁ SAU THUẾ</th>
+          <th style="width:110px;">THÀNH TIỀN</th>
+          <th>NƯỚC SX</th>
+          <th>LÔ SX</th>
+          <th style="width:120px;">HẠN SD</th>
+        </tr>
+      </thead>
+      <tbody id="nk_rows"></tbody>
+      <tfoot>
+        <tr style="font-weight:bold; background:#f1f5f9;">
+          <td colspan="9" style="text-align:right;">Tổng TT:</td>
+          <td id="nk_tong" style="text-align:right; color:#b91c1c;">0</td>
+          <td colspan="3"><button class="btn" onclick="addRow()">+ Thêm dòng</button></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div style="padding:12px; background:#e2e8f0; display:flex; justify-content:center; gap:8px;">
+    <button class="btn btn-success" onclick="savePhieu()">Lưu</button>
+    <button class="btn btn-secondary" onclick="window.print()">In</button>
+    <button class="btn btn-secondary" onclick="alert('Đang hoàn thiện xuất Excel')">Xuất Excel</button>
+    <button class="btn btn-secondary" onclick="location.reload()">Mới</button>
+    <button class="btn btn-secondary" onclick="showDsPhieu()">DS phiếu nhập</button>
+    <button class="btn btn-danger" onclick="if(confirm('Xóa trắng form?')) location.reload()">Xóa</button>
+    <button class="btn btn-secondary" onclick="window.close(); location.href='/';">Thoát</button>
+  </div>
+</div>
+
+<div class="card" id="ds_phieu_card" style="display:none;">
+  <h3>Danh sách phiếu nhập kho đã lưu</h3>
+  <table>
+    <thead><tr><th>ID</th><th>Số CT</th><th>Ngày tháng</th><th>Kho nhập</th><th>Nhà CC</th><th>Tổng tiền</th><th>Ghi chú</th></tr></thead>
+    <tbody id="ds_phieu_tbody"></tbody>
+  </table>
+</div>
+
+<script>
+const now = new Date();
+nk_ngay.value = now.toISOString().slice(0,10);
+nk_gio.value = now.toTimeString().slice(0,5);
+
+async function loadKhos() {
+  const khos = await fetch('/api/dm/kho').then(r => r.json());
+  nk_kho.innerHTML = khos.map(k => `<option value="${k.ten_kho}">${k.ten_kho}</option>`).join('');
+}
+
+function addRow() {
+  const tbody = document.getElementById('nk_rows');
+  const idx = tbody.children.length + 1;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td style="text-align:center;">${idx}</td>
+    <td><button class="btn btn-danger" style="padding:2px 6px;" onclick="this.closest('tr').remove(); calcTotal();">Xóa</button></td>
+    <td><select class="r_loai" style="width:100%;"><option>Thuốc</option><option>Vật tư</option><option>Trang bị</option></select></td>
+    <td><input class="r_ten" style="width:100%; background:#fef9c3;" placeholder="Nhập tên thuốc/vật tư..."></td>
+    <td><input class="r_hc" style="width:100%;"></td>
+    <td><input class="r_cd" style="width:100%;"></td>
+    <td><input class="r_dvt" style="width:100%;" value="Viên"></td>
+    <td><input class="r_sl" type="number" style="width:100%;" value="0" oninput="calcTotal()"></td>
+    <td><input class="r_dg" type="number" style="width:100%;" value="0" oninput="calcTotal()"></td>
+    <td class="r_tt" style="text-align:right;">0</td>
+    <td><input class="r_nuoc" style="width:100%;"></td>
+    <td><input class="r_lo" style="width:100%;"></td>
+    <td><input class="r_hsd" type="date" style="width:100%;"></td>
+  `;
+  tbody.appendChild(tr);
+}
+
+function calcTotal() {
+  let sum = 0;
+  document.querySelectorAll('#nk_rows tr').forEach((tr, i) => {
+    tr.children[0].innerText = i + 1;
+    const sl = parseFloat(tr.querySelector('.r_sl').value || 0);
+    const dg = parseFloat(tr.querySelector('.r_dg').value || 0);
+    const tt = sl * dg;
+    tr.querySelector('.r_tt').innerText = tt.toLocaleString('vi-VN');
+    sum += tt;
+  });
+  nk_tong.innerText = sum.toLocaleString('vi-VN');
+}
+
+async function savePhieu() {
+  const items = [];
+  document.querySelectorAll('#nk_rows tr').forEach(tr => {
+    const ten = tr.querySelector('.r_ten').value.trim();
+    if (!ten) return;
+    items.push({
+      loai: tr.querySelector('.r_loai').value,
+      ten_hang: ten,
+      hoat_chat: tr.querySelector('.r_hc').value,
+      cach_dung: tr.querySelector('.r_cd').value,
+      dvt: tr.querySelector('.r_dvt').value,
+      so_luong: tr.querySelector('.r_sl').value,
+      don_gia_sau_thue: tr.querySelector('.r_dg').value,
+      nuoc_sx: tr.querySelector('.r_nuoc').value,
+      lo_sx: tr.querySelector('.r_lo').value,
+      han_sd: tr.querySelector('.r_hsd').value
+    });
+  });
+  if (!items.length) { alert('Vui lòng nhập ít nhất 1 dòng hàng hóa!'); return; }
+  const res = await fetch('/api/nhapkho', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      kho_nhap_ten: nk_kho.value, loai_nhap: nk_loai.value, so_ct: nk_soct.value,
+      theo_hoa_don: nk_theohd.checked, so_hoa_don: nk_sohd.value,
+      ngay_thang: nk_ngay.value, gio_phut: nk_gio.value, ngay_hoa_don: nk_ngayhd.value,
+      nguoi_nhap_hang: nk_nguoinhap.value, dia_chi_nhap: nk_dcnhap.value,
+      nha_cung_cap: nk_ncc.value, dia_chi_ncc: nk_dcncc.value,
+      nguoi_lap_phieu: nk_nguoilap.value, tt_don_vi: nk_ttdv.value,
+      ghi_chu: nk_ghichu.value, nguoi_nhan: nk_nguoinhan.value,
+      items
+    })
+  });
+  if (res.ok) { alert('Đã lưu phiếu nhập kho và cập nhật tồn kho!'); showDsPhieu(); }
+}
+
+async function showDsPhieu() {
+  ds_phieu_card.style.display = 'block';
+  const rows = await fetch('/api/nhapkho').then(r => r.json());
+  ds_phieu_tbody.innerHTML = rows.map(r => `
+    <tr><td>${r.id}</td><td>${r.so_ct}</td><td>${r.ngay_thang}</td><td>${r.kho_nhap_ten}</td><td>${r.nha_cung_cap}</td><td style="text-align:right;">${Number(r.tong_tt).toLocaleString('vi-VN')}</td><td>${r.ghi_chu}</td></tr>
+  `).join('');
+}
+
+loadKhos();
+addRow();
+addRow();
+</script>
+{% endblock %}

@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="display:grid; grid-template-columns: 320px 1fr; gap: 16px;">
+  <!-- CỘT TRÁI -->
+  <div class="card">
+    <h4 style="margin-top:0;">Danh sách khám bệnh</h4>
+    <input id="f_ngay" type="date" style="width:100%; margin-bottom:6px;" onchange="loadKcbList()">
+    <input id="f_q" placeholder="Tìm họ tên / đơn vị..." style="width:100%; margin-bottom:8px;" oninput="loadKcbList()">
+    <table style="font-size:12px;">
+      <thead><tr><th>Họ tên</th><th>ICD</th><th>Tổng tiền</th></tr></thead>
+      <tbody id="kcb_list_tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- CỘT PHẢI -->
+  <div class="card">
+    <h3 style="margin-top:0; color:#0c4a6e;">ĐĂNG KÝ KHÁM CHỮA BỆNH & KÊ ĐƠN</h3>
+    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+      <div><label>Ngày khám</label><input id="bn_ngay" type="date" style="width:100%;"></div>
+      <div><label>Họ tên bệnh nhân *</label><input id="bn_ten" style="width:100%;"></div>
+      <div><label>Năm sinh</label><input id="bn_ns" style="width:100%;"></div>
+      <div><label>Cấp bậc / Chức vụ</label><input id="bn_cb" style="width:100%;"></div>
+      <div><label>Đơn vị</label><input id="bn_dv" style="width:100%;"></div>
+      <div><label>Bác sĩ khám (từ DS NV)</label><select id="bn_bs" style="width:100%;"></select></div>
+      <div><label>Mã ICD-10</label><input id="bn_icd" list="icd_list" style="width:100%;" onchange="fillChanDoan()"><datalist id="icd_list"></datalist></div>
+      <div style="grid-column: span 2;"><label>Chẩn đoán</label><input id="bn_cd" style="width:100%;"></div>
+    </div>
+
+    <h4 style="margin-top:16px; margin-bottom:4px;">1. Chỉ định Dịch vụ kỹ thuật (DVKT)</h4>
+    <table>
+      <thead><tr><th>Dịch vụ kỹ thuật</th><th style="width:70px;">ĐVT</th><th style="width:70px;">SL</th><th style="width:100px;">Đơn giá</th><th style="width:110px;">Thành tiền</th><th style="width:50px;">Xóa</th></tr></thead>
+      <tbody id="kcb_dvkt_body"></tbody>
+    </table>
+    <button class="btn btn-secondary" style="margin-top:6px;" onclick="addDvktRow()">+ Thêm DVKT</button>
+
+    <h4 style="margin-top:16px; margin-bottom:4px;">2. Kê đơn thuốc (từ kho thuốc)</h4>
+    <table>
+      <thead><tr><th>Tên thuốc</th><th>Cách dùng</th><th style="width:70px;">ĐVT</th><th style="width:70px;">SL</th><th style="width:100px;">Đơn giá</th><th style="width:110px;">Thành tiền</th><th style="width:50px;">Xóa</th></tr></thead>
+      <tbody id="kcb_thuoc_body"></tbody>
+    </table>
+    <button class="btn btn-secondary" style="margin-top:6px;" onclick="addThuocRow()">+ Thêm thuốc</button>
+
+    <div style="text-align:right; margin-top:16px; font-size:16px; font-weight:bold;">
+      TỔNG CỘNG: <span id="kcb_tong_cong" style="color:#b91c1c;">0</span> đ
+    </div>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button class="btn btn-success" onclick="saveKcb()">Lưu đợt khám</button>
+      <button class="btn btn-secondary" onclick="window.print()">In đơn / Phiếu khám</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let DS_THUOC = [], DS_DVKT = [], DS_ICD = [];
+const today = new Date().toISOString().slice(0,10);
+bn_ngay.value = today; f_ngay.value = today;
+
+async function initKcb() {
+  const [nvs, icds, thuocs, dvkts] = await Promise.all([
+    fetch('/api/nhanvien').then(r => r.json()),
+    fetch('/api/dm/icd').then(r => r.json()),
+    fetch('/api/dm/thuoc').then(r => r.json()),
+    fetch('/api/dm/dvkt?status=active').then(r => r.json()),
+  ]);
+  DS_ICD = icds; DS_THUOC = thuocs; DS_DVKT = dvkts;
+  bn_bs.innerHTML = nvs.map(n => `<option value="${n.ho_ten}">${n.ho_ten} (${n.chuc_vu})</option>`).join('');
+  icd_list.innerHTML = icds.map(i => `<option value="${i.ma_icd}">${i.ten_icd}</option>`).join('');
+  addDvktRow();
+  addThuocRow();
+  loadKcbList();
+}
+
+function fillChanDoan() {
+  const f = DS_ICD.find(i => i.ma_icd === bn_icd.value);
+  if (f) bn_cd.value = f.ten_icd;
+}
+
+function addDvktRow() {
+  const tr = document.createElement('tr');
+  const opts = DS_DVKT.map(d => `<option value="${d.ten_dvkt}" data-gia="${d.don_gia}" data-dvt="${d.dvt}" data-ma="${d.ma_dvkt}">${d.ma_dvkt} - ${d.ten_dvkt}</option>`).join('');
+  tr.innerHTML = `
+    <td><select class="dv_sel" style="width:100%;" onchange="pickDvkt(this)"><option value="">-- Chọn DVKT --</option>${opts}</select></td>
+    <td><input class="dv_dvt" style="width:100%;" readonly></td>
+    <td><input class="dv_sl" type="number" style="width:100%;" value="1" oninput="calcKcb()"></td>
+    <td><input class="dv_gia" type="number" style="width:100%;" value="0" oninput="calcKcb()"></td>
+    <td class="dv_tt" style="text-align:right;">0</td>
+    <td><button class="btn btn-danger" onclick="this.closest('tr').remove(); calcKcb();">X</button></td>
+  `;
+  kcb_dvkt_body.appendChild(tr);
+}
+function pickDvkt(sel) {
+  const opt = sel.selectedOptions[0];
+  const tr = sel.closest('tr');
+  tr.querySelector('.dv_gia').value = opt.dataset.gia || 0;
+  tr.querySelector('.dv_dvt').value = opt.dataset.dvt || '';
+  calcKcb();
+}
+
+function addThuocRow() {
+  const tr = document.createElement('tr');
+  const opts = DS_THUOC.map(t => `<option value="${t.ten_thuoc}" data-gia="${t.don_gia}" data-dvt="${t.dvt}" data-cd="${t.cach_dung}">${t.ten_thuoc} (Tồn: ${t.ton_kho})</option>`).join('');
+  tr.innerHTML = `
+    <td><select class="th_sel" style="width:100%;" onchange="pickThuoc(this)"><option value="">-- Chọn thuốc --</option>${opts}</select></td>
+    <td><input class="th_cd" style="width:100%;"></td>
+    <td><input class="th_dvt" style="width:100%;"></td>
+    <td><input class="th_sl" type="number" style="width:100%;" value="1" oninput="calcKcb()"></td>
+    <td><input class="th_gia" type="number" style="width:100%;" value="0" oninput="calcKcb()"></td>
+    <td class="th_tt" style="text-align:right;">0</td>
+    <td><button class="btn btn-danger" onclick="this.closest('tr').remove(); calcKcb();">X</button></td>
+  `;
+  kcb_thuoc_body.appendChild(tr);
+}
+function pickThuoc(sel) {
+  const opt = sel.selectedOptions[0];
+  const tr = sel.closest('tr');
+  tr.querySelector('.th_gia').value = opt.dataset.gia || 0;
+  tr.querySelector('.th_dvt').value = opt.dataset.dvt || '';
+  tr.querySelector('.th_cd').value = opt.dataset.cd || '';
+  calcKcb();
+}
+
+function calcKcb() {
+  let sum = 0;
+  document.querySelectorAll('#kcb_dvkt_body tr').forEach(tr => {
+    const tt = (parseFloat(tr.querySelector('.dv_sl').value)||0) * (parseFloat(tr.querySelector('.dv_gia').value)||0);
+    tr.querySelector('.dv_tt').innerText = tt.toLocaleString('vi-VN');
+    sum += tt;
+  });
+  document.querySelectorAll('#kcb_thuoc_body tr').forEach(tr => {
+    const tt = (parseFloat(tr.querySelector('.th_sl').value)||0) * (parseFloat(tr.querySelector('.th_gia').value)||0);
+    tr.querySelector('.th_tt').innerText = tt.toLocaleString('vi-VN');
+    sum += tt;
+  });
+  kcb_tong_cong.innerText = sum.toLocaleString('vi-VN');
+}
+
+async function saveKcb() {
+  if (!bn_ten.value.trim()) { alert('Vui lòng nhập họ tên bệnh nhân!'); return; }
+  const dvkt = [], thuoc = [];
+  document.querySelectorAll('#kcb_dvkt_body tr').forEach(tr => {
+    const ten = tr.querySelector('.dv_sel').value;
+    if (!ten) return;
+    dvkt.push({ ten_dvkt: ten, dvt: tr.querySelector('.dv_dvt').value, so_luong: tr.querySelector('.dv_sl').value, don_gia: tr.querySelector('.dv_gia').value });
+  });
+  document.querySelectorAll('#kcb_thuoc_body tr').forEach(tr => {
+    const ten = tr.querySelector('.th_sel').value;
+    if (!ten) return;
+    thuoc.push({ ten_thuoc: ten, cach_dung: tr.querySelector('.th_cd').value, dvt: tr.querySelector('.th_dvt').value, so_luong: tr.querySelector('.th_sl').value, don_gia: tr.querySelector('.th_gia').value });
+  });
+  const res = await fetch('/api/kcb', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      ngay_kham: bn_ngay.value, ho_ten_bn: bn_ten.value, nam_sinh: bn_ns.value,
+      cap_bac_chuc_vu: bn_cb.value, don_vi_bn: bn_dv.value, bac_si_ten: bn_bs.value,
+      ma_icd: bn_icd.value, chan_doan: bn_cd.value, dvkt, thuoc
+    })
+  });
+  if (res.ok) { alert('Đã lưu đợt khám bệnh!'); loadKcbList(); }
+}
+
+async function loadKcbList() {
+  const rows = await fetch(`/api/kcb?ngay=${f_ngay.value}&q=${encodeURIComponent(f_q.value)}`).then(r => r.json());
+  kcb_list_tbody.innerHTML = rows.map(r => `
+    <tr><td>${r.ho_ten_bn}</td><td>${r.ma_icd}</td><td style="text-align:right;">${Number(r.tong_cong).toLocaleString('vi-VN')}</td></tr>
+  `).join('');
+}
+
+initKcb();
+</script>
+{% endblock %}

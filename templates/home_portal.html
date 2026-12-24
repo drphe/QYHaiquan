@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="text-align:center; padding: 20px 10px;">
+  <img src="/static/logo.svg" alt="Logo QY Hải Quân" style="width:96px; height:96px; margin-bottom:8px; filter: drop-shadow(0 3px 8px rgba(10,42,94,0.2));">
+  {% if ten_don_vi_ql %}
+    <div style="font-size:15px; color:#475569; text-transform:uppercase; letter-spacing:0.5px; font-weight:600;">{{ ten_don_vi_ql }}</div>
+  {% endif %}
+  <div style="font-size:20px; color:#0369a1; text-transform:uppercase; font-weight:700; margin:2px 0 8px 0;">{{ ten_don_vi }}</div>
+  <p style="color:#64748b; margin:0 0 22px 0; font-size:13px;">Chọn chức năng làm việc</p>
+
+  <div style="display:flex; flex-wrap:wrap; justify-content:center; gap: 12px; max-width: 960px; margin: 0 auto;">
+    <a href="/kcb" style="text-decoration:none; color:inherit;">
+      <div class="card" style="width:175px; padding:14px 12px; margin:0; border-top:3px solid #0284c7;">
+        <div style="font-size:24px; margin-bottom:4px;">🩺</div>
+        <div style="font-weight:600; font-size:14px; color:#0c4a6e;">Đăng ký KCB</div>
+      </div>
+    </a>
+    <a href="/nhapkho" target="_blank" style="text-decoration:none; color:inherit;">
+      <div class="card" style="width:175px; padding:14px 12px; margin:0; border-top:3px solid #16a34a;">
+        <div style="font-size:24px; margin-bottom:4px;">📦</div>
+        <div style="font-weight:600; font-size:14px; color:#15803d;">Nhập kho</div>
+      </div>
+    </a>
+    <a href="/canbo" style="text-decoration:none; color:inherit;">
+      <div class="card" style="width:175px; padding:14px 12px; margin:0; border-top:3px solid #7c3aed;">
+        <div style="font-size:24px; margin-bottom:4px;">👥</div>
+        <div style="font-weight:600; font-size:14px; color:#6d28d9;">Cán bộ, nhân viên</div>
+      </div>
+    </a>
+    <a href="/danhmuc" style="text-decoration:none; color:inherit;">
+      <div class="card" style="width:175px; padding:14px 12px; margin:0; border-top:3px solid #d97706;">
+        <div style="font-size:24px; margin-bottom:4px;">📚</div>
+        <div style="font-weight:600; font-size:14px; color:#b45309;">Quản lý danh mục</div>
+      </div>
+    </a>
+    <a href="/cauhinh" style="text-decoration:none; color:inherit;">
+      <div class="card" style="width:175px; padding:14px 12px; margin:0; border-top:3px solid #475569;">
+        <div style="font-size:24px; margin-bottom:4px;">⚙️</div>
+        <div style="font-weight:600; font-size:14px; color:#334155;">Cấu hình hệ thống</div>
+      </div>
+    </a>
+  </div>
+</div>
+{% endblock %}

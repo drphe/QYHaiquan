@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="tabs">
+    <button class="tab-btn active" onclick="openTab('tab1', this)">Thông tin đơn vị sử dụng</button>
+    <button class="tab-btn" onclick="openTab('tab2', this)">Danh mục Cán bộ / Nhân viên</button>
+  </div>
+
+  <!-- TAB 1: THÔNG TIN ĐƠN VỊ -->
+  <div id="tab1" class="tab-pane active">
+    <div style="display:grid; grid-template-columns: 1fr 2fr; gap: 10px; max-width: 800px;">
+      <label>Mã đơn vị quản lý</label><input id="ma_dv_ql">
+      <label>Tên đơn vị quản lý</label><input id="ten_dv_ql">
+      <label>Mã đơn vị</label><input id="ma_dv">
+      <label>Tên đơn vị</label><input id="ten_dv">
+    </div>
+    <div style="margin-top:12px;">
+      <button class="btn btn-success" onclick="saveDonVi()">Lưu / Sửa thông tin đơn vị</button>
+    </div>
+
+    <h3 style="margin-top:24px;">Đơn vị trực thuộc</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Tên phòng ban</th>
+          <th>Tên viết tắt</th>
+          <th>Danh sách đơn vị cấp dưới (phân cách bởi ;)</th>
+          <th style="width:150px;">Thao tác</th>
+        </tr>
+        <tr style="background:#e0f2fe;">
+          <td><input id="pb_ten" style="width:100%;" placeholder="Nhập tên phòng ban..."></td>
+          <td><input id="pb_vt" style="width:100%;" placeholder="Viết tắt"></td>
+          <td><input id="pb_capduoi" style="width:100%;" placeholder="Đơn vị A; Đơn vị B; ..."></td>
+          <td>
+            <input type="hidden" id="pb_id">
+            <button class="btn" onclick="savePhongBan()" id="btn_pb_save">Thêm</button>
+          </td>
+        </tr>
+      </thead>
+      <tbody id="pb_tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- TAB 2: NHÂN VIÊN -->
+  <div id="tab2" class="tab-pane">
+    <div style="display:grid; grid-template-columns: 340px 1fr; gap: 20px;">
+      <div class="card" style="margin:0;">
+        <h4 style="margin-top:0;">Thông tin cán bộ / nhân viên</h4>
+        <input type="hidden" id="nv_id">
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label>Họ và tên <input id="nv_hoten" style="width:100%;"></label>
+          <label>Số CCHN <input id="nv_cchn" style="width:100%;"></label>
+          <label>Chức vụ
+            <input id="nv_chucvu" list="chucvu_list" style="width:100%;">
+            <datalist id="chucvu_list">
+              <option value="Quân y đơn vị">
+              <option value="Thủ trưởng">
+              <option value="Bác sĩ">
+              <option value="Dược sĩ">
+            </datalist>
+          </label>
+          <label>Số điện thoại <input id="nv_sdt" style="width:100%;"></label>
+          <label>Tên đăng nhập <input id="nv_user" style="width:100%;"></label>
+          <label>Mật khẩu <input id="nv_pw" type="password" style="width:100%;" placeholder="Để trống nếu không đổi"></label>
+          <div style="display:flex; gap:8px; margin-top:6px;">
+            <button class="btn" onclick="saveNhanVien()" id="btn_nv_save">Thêm mới</button>
+            <button class="btn btn-secondary" onclick="clearNvForm()">Làm mới</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <table>
+          <thead>
+            <tr>
+              <th>Họ và tên</th>
+              <th>Số CCHN</th>
+              <th>Chức vụ</th>
+              <th>SĐT</th>
+              <th>Tài khoản</th>
+              <th style="text-align:center;">Admin</th>
+              <th style="text-align:center;">Sử dụng</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="nv_tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const IS_ADMIN = true;
+
+function openTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+async function loadDonVi() {
+  const res = await fetch('/api/donvi').then(r => r.json());
+  document.getElementById('ma_dv_ql').value = res.config.ma_don_vi_ql;
+  document.getElementById('ten_dv_ql').value = res.config.ten_don_vi_ql;
+  document.getElementById('ma_dv').value = res.config.ma_don_vi;
+  document.getElementById('ten_dv').value = res.config.ten_don_vi;
+  const tb = document.getElementById('pb_tbody');
+  tb.innerHTML = res.phong_ban.map(p => `
+    <tr>
+      <td>${p.ten_phong_ban}</td>
+      <td>${p.ten_viet_tat}</td>
+      <td>${p.ds_don_vi_cap_duoi}</td>
+      <td>
+        <button class="btn btn-secondary" onclick='editPb(${JSON.stringify(p)})'>Sửa</button>
+        <button class="btn btn-danger" onclick="delPb(${p.id})">Xóa</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function saveDonVi() {
+  await fetch('/api/donvi', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      ma_don_vi_ql: document.getElementById('ma_dv_ql').value,
+      ten_don_vi_ql: document.getElementById('ten_dv_ql').value,
+      ma_don_vi: document.getElementById('ma_dv').value,
+      ten_don_vi: document.getElementById('ten_dv').value,
+    })
+  });
+  alert('Đã lưu thông tin đơn vị!');
+}
+
+function editPb(p) {
+  document.getElementById('pb_id').value = p.id;
+  document.getElementById('pb_ten').value = p.ten_phong_ban;
+  document.getElementById('pb_vt').value = p.ten_viet_tat;
+  document.getElementById('pb_capduoi').value = p.ds_don_vi_cap_duoi;
+  document.getElementById('btn_pb_save').innerText = 'Lưu sửa';
+}
+
+async function savePhongBan() {
+  const id = document.getElementById('pb_id').value;
+  await fetch('/api/phongban', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      id: id ? parseInt(id) : null,
+      ten_phong_ban: document.getElementById('pb_ten').value,
+      ten_viet_tat: document.getElementById('pb_vt').value,
+      ds_don_vi_cap_duoi: document.getElementById('pb_capduoi').value
+    })
+  });
+  document.getElementById('pb_id').value = '';
+  document.getElementById('pb_ten').value = '';
+  document.getElementById('pb_vt').value = '';
+  document.getElementById('pb_capduoi').value = '';
+  document.getElementById('btn_pb_save').innerText = 'Thêm';
+  loadDonVi();
+}
+
+async function delPb(id) {
+  if (!confirm('Xóa phòng ban này?')) return;
+  await fetch('/api/phongban/' + id, {method: 'DELETE'});
+  loadDonVi();
+}
+
+async function loadNhanVien() {
+  const rows = await fetch('/api/nhanvien').then(r => r.json());
+  const dis = IS_ADMIN ? '' : 'disabled';
+  document.getElementById('nv_tbody').innerHTML = rows.map(r => `
+    <tr>
+      <td><a href="javascript:void(0)" onclick='editNv(${JSON.stringify(r)})'>${r.ho_ten}</a></td>
+      <td>${r.so_cchn}</td>
+      <td>${r.chuc_vu}</td>
+      <td>${r.so_dien_thoai}</td>
+      <td>${r.username}</td>
+      <td style="text-align:center;"><input type="checkbox" ${r.is_admin ? 'checked':''} ${dis} onchange="toggleNv(${r.id}, 'is_admin', this.checked)"></td>
+      <td style="text-align:center;"><input type="checkbox" ${r.is_active ? 'checked':''} ${dis} onchange="toggleNv(${r.id}, 'is_active', this.checked)"></td>
+      <td><button class="btn btn-secondary" onclick="resetPw(${r.id})">Reset MK</button></td>
+    </tr>
+  `).join('');
+}
+
+function editNv(r) {
+  document.getElementById('nv_id').value = r.id;
+  document.getElementById('nv_hoten').value = r.ho_ten;
+  document.getElementById('nv_cchn').value = r.so_cchn;
+  document.getElementById('nv_chucvu').value = r.chuc_vu;
+  document.getElementById('nv_sdt').value = r.so_dien_thoai;
+  document.getElementById('nv_user').value = r.username;
+  document.getElementById('nv_pw').value = '';
+  document.getElementById('btn_nv_save').innerText = 'Lưu sửa';
+}
+
+function clearNvForm() {
+  ['nv_id','nv_hoten','nv_cchn','nv_chucvu','nv_sdt','nv_user','nv_pw'].forEach(i => document.getElementById(i).value = '');
+  document.getElementById('btn_nv_save').innerText = 'Thêm mới';
+}
+
+async function saveNhanVien() {
+  const id = document.getElementById('nv_id').value;
+  const res = await fetch('/api/nhanvien', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      id: id ? parseInt(id) : null,
+      ho_ten: document.getElementById('nv_hoten').value,
+      so_cchn: document.getElementById('nv_cchn').value,
+      chuc_vu: document.getElementById('nv_chucvu').value,
+      so_dien_thoai: document.getElementById('nv_sdt').value,
+      username: document.getElementById('nv_user').value,
+      password: document.getElementById('nv_pw').value
+    })
+  });
+  if (!res.ok) { alert('Lỗi lưu nhân viên!'); return; }
+  clearNvForm();
+  loadNhanVien();
+}
+
+async function toggleNv(id, field, val) {
+  await fetch(`/api/nhanvien/${id}/toggle`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({[field]: val})
+  });
+}
+
+async function resetPw(id) {
+  if (!confirm('Reset mật khẩu về 123456?')) return;
+  await fetch(`/api/nhanvien/${id}/reset-pw`, {method: 'POST'});
+  alert('Đã reset mật khẩu về 123456!');
+}
+
+loadDonVi();
+loadNhanVien();
+</script>
+{% endblock %}

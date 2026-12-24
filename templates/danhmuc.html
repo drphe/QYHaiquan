@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="tabs">
+    <button class="tab-btn active" onclick="openTab('kho', this)">Danh mục Kho</button>
+    <button class="tab-btn" onclick="openTab('dvkt', this)">Danh mục Dịch vụ kỹ thuật (DVKT)</button>
+    <button class="tab-btn" onclick="openTab('noidk', this)">Nơi đăng ký KCB ban đầu</button>
+  </div>
+
+  <!-- TAB KHO -->
+  <div id="kho" class="tab-pane active">
+    <div style="display:flex; gap:8px; margin-bottom:10px; align-items:center;">
+      <input id="kho_q" placeholder="Tìm mã / tên kho..." oninput="loadKho()">
+      <button class="btn btn-secondary" onclick="alert('Hỗ trợ nhập Excel kèm popup xem trước (sẽ gắn xlsx.full.min.js)')">Nhập Excel</button>
+      <button class="btn btn-secondary" onclick="window.print()">Xuất Excel / In</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Mã kho</th><th>Tên kho</th><th>Địa chỉ</th><th>Kho tổng</th><th>Lý do</th><th>Sử dụng</th><th>Thao tác</th>
+        </tr>
+        <tr style="background:#e0f2fe;">
+          <td><input id="kho_ma" style="width:90px;" placeholder="K2, K3..."></td>
+          <td><input id="kho_ten" style="width:100%;" placeholder="Tên kho"></td>
+          <td><input id="kho_dc" style="width:100%;" placeholder="VD: Nhà máy X56"></td>
+          <td style="text-align:center;"><input type="checkbox" id="kho_tong"></td>
+          <td><input id="kho_lydo" style="width:100%;"></td>
+          <td style="text-align:center;"><input type="checkbox" id="kho_active" checked></td>
+          <td><input type="hidden" id="kho_id"><button class="btn" onclick="saveKho()" id="btn_kho_save">Thêm</button></td>
+        </tr>
+      </thead>
+      <tbody id="kho_tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- TAB DVKT -->
+  <div id="dvkt" class="tab-pane">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center;">
+      <select id="dv_status">
+        <option value="all">Tất cả trạng thái</option>
+        <option value="active">Đang sử dụng</option>
+        <option value="inactive">Không sử dụng</option>
+      </select>
+      <input id="dv_ngay" type="date" title="Ngày áp dụng">
+      <input id="dv_ma" placeholder="Tìm Mã / Tên DVKT...">
+      <input id="dv_phong" placeholder="Phòng thực hiện...">
+      <button class="btn" onclick="loadDvkt()">Tìm kiếm</button>
+      <button class="btn btn-secondary" onclick="window.print()">Xuất Excel</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>STT</th><th>Ngày áp dụng</th><th>Sử dụng</th><th>Khoa/Nhóm</th><th>Mã DVKT</th><th>Tên DVKT</th>
+          <th>Phòng TH</th><th>Tên bảo hiểm</th><th>Đơn giá</th><th>ĐVT</th><th>Nhóm BV</th><th>ID / Thao tác</th>
+        </tr>
+        <tr style="background:#e0f2fe;">
+          <td>+</td>
+          <td><input id="d_ngay" type="date" style="width:120px;"></td>
+          <td style="text-align:center;"><input id="d_active" type="checkbox" checked></td>
+          <td><input id="d_khoa" style="width:90px;"></td>
+          <td><input id="d_ma" style="width:80px;"></td>
+          <td><input id="d_ten" style="width:150px;"></td>
+          <td><input id="d_phong" style="width:100px;"></td>
+          <td><input id="d_bh" style="width:120px;"></td>
+          <td><input id="d_gia" type="number" style="width:80px;"></td>
+          <td><input id="d_dvt" style="width:55px;" value="Lần"></td>
+          <td><input id="d_nhom" style="width:90px;"></td>
+          <td><input type="hidden" id="d_id"><button class="btn" onclick="saveDvkt()">Lưu</button></td>
+        </tr>
+      </thead>
+      <tbody id="dvkt_tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- TAB NƠI ĐK KCB -->
+  <div id="noidk" class="tab-pane">
+    <div style="display:flex; gap:8px; margin-bottom:10px;">
+      <input id="nd_q" placeholder="Tìm mã hoặc tên nơi ĐK KCB..." oninput="loadNoiDk()" style="width:300px;">
+    </div>
+    <table>
+      <thead>
+        <tr><th>STT</th><th>Mã nơi đăng ký</th><th>Tên nơi đăng ký</th><th>Đúng tuyến</th><th>Thao tác</th></tr>
+        <tr style="background:#e0f2fe;">
+          <td>+</td>
+          <td><input id="nd_ma" placeholder="Mã KCB"></td>
+          <td><input id="nd_ten" style="width:100%;" placeholder="Tên bệnh viện / cơ sở KCB"></td>
+          <td style="text-align:center;"><input id="nd_tuyen" type="checkbox" checked></td>
+          <td><input type="hidden" id="nd_id"><button class="btn" onclick="saveNoiDk()">Thêm / Lưu</button></td>
+        </tr>
+      </thead>
+      <tbody id="noidk_tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+function openTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+async function loadKho() {
+  const q = document.getElementById('kho_q').value;
+  const rows = await fetch('/api/dm/kho?q=' + encodeURIComponent(q)).then(r => r.json());
+  document.getElementById('kho_tbody').innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.ma_kho}</td><td>${r.ten_kho}</td><td>${r.dia_chi}</td>
+      <td style="text-align:center;"><input type="checkbox" ${r.is_kho_tong?'checked':''} disabled></td>
+      <td>${r.ly_do}</td>
+      <td style="text-align:center;"><input type="checkbox" ${r.is_active?'checked':''} disabled></td>
+      <td>
+        <button class="btn btn-secondary" onclick='editKho(${JSON.stringify(r)})'>Sửa</button>
+        <button class="btn btn-danger" onclick="delKho(${r.id})">Xóa</button>
+      </td>
+    </tr>
+  `).join('');
+}
+function editKho(r) {
+  document.getElementById('kho_id').value = r.id;
+  document.getElementById('kho_ma').value = r.ma_kho;
+  document.getElementById('kho_ten').value = r.ten_kho;
+  document.getElementById('kho_dc').value = r.dia_chi;
+  document.getElementById('kho_tong').checked = r.is_kho_tong;
+  document.getElementById('kho_lydo').value = r.ly_do;
+  document.getElementById('kho_active').checked = r.is_active;
+  document.getElementById('btn_kho_save').innerText = 'Lưu sửa';
+}
+async function saveKho() {
+  const id = document.getElementById('kho_id').value;
+  await fetch('/api/dm/kho', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      id: id ? parseInt(id) : null,
+      ma_kho: document.getElementById('kho_ma').value,
+      ten_kho: document.getElementById('kho_ten').value,
+      dia_chi: document.getElementById('kho_dc').value,
+      is_kho_tong: document.getElementById('kho_tong').checked,
+      ly_do: document.getElementById('kho_lydo').value,
+      is_active: document.getElementById('kho_active').checked
+    })
+  });
+  document.getElementById('kho_id').value = '';
+  document.getElementById('kho_ma').value = '';
+  document.getElementById('kho_ten').value = '';
+  document.getElementById('kho_dc').value = '';
+  document.getElementById('kho_lydo').value = '';
+  document.getElementById('btn_kho_save').innerText = 'Thêm';
+  loadKho();
+}
+async function delKho(id) { if(confirm('Xóa kho này?')){ await fetch('/api/dm/kho/'+id,{method:'DELETE'}); loadKho(); } }
+
+async function loadDvkt() {
+  const url = `/api/dm/dvkt?status=${dv_status.value}&ngay=${dv_ngay.value}&ma=${encodeURIComponent(dv_ma.value)}&phong=${encodeURIComponent(dv_phong.value)}`;
+  const rows = await fetch(url).then(r => r.json());
+  dvkt_tbody.innerHTML = rows.map((r, i) => `
+    <tr>
+      <td>${i+1}</td><td>${r.ngay_ap_dung}</td>
+      <td style="text-align:center;"><input type="checkbox" ${r.is_active?'checked':''} disabled></td>
+      <td>${r.khoa_nhom}</td><td>${r.ma_dvkt}</td><td>${r.ten_dvkt}</td>
+      <td>${r.phong_thuc_hien}</td><td>${r.ten_bao_hiem}</td>
+      <td style="text-align:right;">${Number(r.don_gia).toLocaleString('vi-VN')}</td>
+      <td>${r.dvt}</td><td>${r.nhom_bv}</td>
+      <td>#${r.id} <button class="btn btn-danger" onclick="delDvkt(${r.id})">X</button></td>
+    </tr>
+  `).join('');
+}
+async function saveDvkt() {
+  await fetch('/api/dm/dvkt', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      ngay_ap_dung: d_ngay.value, is_active: d_active.checked, khoa_nhom: d_khoa.value,
+      ma_dvkt: d_ma.value, ten_dvkt: d_ten.value, phong_thuc_hien: d_phong.value,
+      ten_bao_hiem: d_bh.value, don_gia: d_gia.value, dvt: d_dvt.value, nhom_bv: d_nhom.value
+    })
+  });
+  d_ma.value = ''; d_ten.value = ''; d_gia.value = '';
+  loadDvkt();
+}
+async function delDvkt(id) { if(confirm('Xóa DVKT?')){ await fetch('/api/dm/dvkt/'+id,{method:'DELETE'}); loadDvkt(); } }
+
+async function loadNoiDk() {
+  const rows = await fetch('/api/dm/noidk?q=' + encodeURIComponent(nd_q.value)).then(r => r.json());
+  noidk_tbody.innerHTML = rows.map((r, i) => `
+    <tr>
+      <td>${i+1}</td><td>${r.ma_noi_dk}</td><td>${r.ten_noi_dk}</td>
+      <td style="text-align:center;"><input type="checkbox" ${r.is_dung_tuyen?'checked':''} disabled></td>
+      <td><button class="btn btn-danger" onclick="delNoiDk(${r.id})">Xóa</button></td>
+    </tr>
+  `).join('');
+}
+async function saveNoiDk() {
+  await fetch('/api/dm/noidk', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ ma_noi_dk: nd_ma.value, ten_noi_dk: nd_ten.value, is_dung_tuyen: nd_tuyen.checked })
+  });
+  nd_ma.value = ''; nd_ten.value = '';
+  loadNoiDk();
+}
+async function delNoiDk(id) { if(confirm('Xóa?')){ await fetch('/api/dm/noidk/'+id,{method:'DELETE'}); loadNoiDk(); } }
+
+loadKho(); loadDvkt(); loadNoiDk();
+</script>
+{% endblock %}
