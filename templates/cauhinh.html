@@ -8,11 +8,18 @@
 
   <!-- TAB 1: THÔNG TIN ĐƠN VỊ -->
   <div id="tab1" class="tab-pane active">
-    <div style="display:grid; grid-template-columns: 1fr 2fr; gap: 10px; max-width: 800px;">
+    <div style="display:grid; grid-template-columns: 1fr 2fr; gap: 10px; max-width: 800px; align-items:center;">
       <label>Mã đơn vị quản lý</label><input id="ma_dv_ql">
       <label>Tên đơn vị quản lý</label><input id="ten_dv_ql">
       <label>Mã đơn vị</label><input id="ma_dv">
       <label>Tên đơn vị</label><input id="ten_dv">
+      <label>Địa chỉ đơn vị (Tỉnh/TP)</label><input id="dia_chi_dv" placeholder="Ví dụ: Hải Phòng hoặc Số 13 Phạm Văn Đồng, TP. Hải Phòng">
+      <label>Logo đơn vị</label>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <img id="logo_preview" src="/static/logo.svg" alt="Logo đơn vị" style="height:56px; width:56px; object-fit:contain; border:1px solid #cbd5e1; border-radius:4px; background:#fff; padding:2px;">
+        <input id="logo_file" type="file" accept=".png,.jpg,.jpeg,.svg,.webp,.gif" onchange="uploadLogo(this)">
+        <button type="button" class="btn btn-secondary" onclick="resetLogo()">Dùng logo mặc định</button>
+      </div>
     </div>
     <div style="margin-top:12px;">
       <button class="btn btn-success" onclick="saveDonVi()">Lưu / Sửa thông tin đơn vị</button>
@@ -43,8 +50,8 @@
 
   <!-- TAB 2: NHÂN VIÊN -->
   <div id="tab2" class="tab-pane">
-    <div style="display:grid; grid-template-columns: 340px 1fr; gap: 20px;">
-      <div class="card" style="margin:0;">
+    <div style="display:grid; grid-template-columns: {% if user and user.is_admin %}340px 1fr{% else %}1fr{% endif %}; gap: 20px;">
+      <div class="card" style="margin:0; {% if not (user and user.is_admin) %}display:none;{% endif %}">
         <h4 style="margin-top:0;">Thông tin cán bộ / nhân viên</h4>
         <input type="hidden" id="nv_id">
         <div style="display:flex; flex-direction:column; gap:8px;">
@@ -79,7 +86,7 @@
               <th>Tài khoản</th>
               <th style="text-align:center;">Admin</th>
               <th style="text-align:center;">Sử dụng</th>
-              <th>Thao tác</th>
+              {% if user and user.is_admin %}<th style="width:140px;">Thao tác</th>{% endif %}
             </tr>
           </thead>
           <tbody id="nv_tbody"></tbody>
@@ -90,7 +97,7 @@
 </div>
 
 <script>
-const IS_ADMIN = true;
+const IS_ADMIN = {{ 'true' if user and user.is_admin else 'false' }};
 
 function openTab(id, btn) {
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
@@ -105,6 +112,8 @@ async function loadDonVi() {
   document.getElementById('ten_dv_ql').value = res.config.ten_don_vi_ql;
   document.getElementById('ma_dv').value = res.config.ma_don_vi;
   document.getElementById('ten_dv').value = res.config.ten_don_vi;
+  document.getElementById('dia_chi_dv').value = res.config.dia_chi || '';
+  document.getElementById('logo_preview').src = res.config.logo_url || '/static/logo.svg';
   const tb = document.getElementById('pb_tbody');
   tb.innerHTML = res.phong_ban.map(p => `
     <tr>
@@ -127,9 +136,33 @@ async function saveDonVi() {
       ten_don_vi_ql: document.getElementById('ten_dv_ql').value,
       ma_don_vi: document.getElementById('ma_dv').value,
       ten_don_vi: document.getElementById('ten_dv').value,
+      dia_chi: document.getElementById('dia_chi_dv').value,
     })
   });
   alert('Đã lưu thông tin đơn vị!');
+}
+
+async function uploadLogo(input) {
+  if (!input.files || !input.files[0]) return;
+  const fd = new FormData();
+  fd.append('file', input.files[0]);
+  const res = await fetch('/api/donvi/logo', { method: 'POST', body: fd });
+  input.value = '';
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    alert(err.detail || 'Lỗi tải lên logo!');
+    return;
+  }
+  const data = await res.json();
+  document.getElementById('logo_preview').src = data.logo_url || '/static/logo.svg';
+  alert('Đã cập nhật logo đơn vị!');
+}
+
+async function resetLogo() {
+  if (!confirm('Quay về sử dụng logo mặc định của phần mềm?')) return;
+  await fetch('/api/donvi/logo', { method: 'DELETE' });
+  document.getElementById('logo_preview').src = '/static/logo.svg';
+  alert('Đã chuyển về logo mặc định!');
 }
 
 function editPb(p) {
@@ -168,18 +201,29 @@ async function delPb(id) {
 async function loadNhanVien() {
   const rows = await fetch('/api/nhanvien').then(r => r.json());
   const dis = IS_ADMIN ? '' : 'disabled';
-  document.getElementById('nv_tbody').innerHTML = rows.map(r => `
+  document.getElementById('nv_tbody').innerHTML = rows.map(r => {
+    const safeJson = JSON.stringify(r).replace(/'/g, "&#39;");
+    const nameCell = IS_ADMIN
+      ? `<a href="javascript:void(0)" onclick='editNv(${safeJson})'>${r.ho_ten}</a>`
+      : r.ho_ten;
+    const actionCell = IS_ADMIN
+      ? `<td style="white-space:nowrap;">
+          <button class="btn btn-secondary" style="padding:4px 10px;" onclick='editNv(${safeJson})'>Sửa</button>
+          <button class="btn btn-danger" style="padding:4px 10px;" onclick="delNv(${r.id})">Xóa</button>
+        </td>`
+      : '';
+    return `
     <tr>
-      <td><a href="javascript:void(0)" onclick='editNv(${JSON.stringify(r)})'>${r.ho_ten}</a></td>
+      <td>${nameCell}</td>
       <td>${r.so_cchn}</td>
       <td>${r.chuc_vu}</td>
       <td>${r.so_dien_thoai}</td>
       <td>${r.username}</td>
       <td style="text-align:center;"><input type="checkbox" ${r.is_admin ? 'checked':''} ${dis} onchange="toggleNv(${r.id}, 'is_admin', this.checked)"></td>
       <td style="text-align:center;"><input type="checkbox" ${r.is_active ? 'checked':''} ${dis} onchange="toggleNv(${r.id}, 'is_active', this.checked)"></td>
-      <td><button class="btn btn-secondary" ${IS_ADMIN ? '' : 'disabled style="opacity:0.45;cursor:not-allowed;"'} onclick="resetPw(${r.id})">Reset</button></td>
-    </tr>
-  `).join('');
+      ${actionCell}
+    </tr>`;
+  }).join('');
 }
 
 function editNv(r) {
@@ -199,20 +243,37 @@ function clearNvForm() {
 }
 
 async function saveNhanVien() {
+  if (!IS_ADMIN) { alert('Chỉ quản trị viên mới có quyền sửa/thêm!'); return; }
   const id = document.getElementById('nv_id').value;
+  const ho_ten = document.getElementById('nv_hoten').value.trim();
+  const username = document.getElementById('nv_user').value.trim();
+  if (!ho_ten) {
+    alert('Vui lòng nhập Họ và tên cán bộ / nhân viên!');
+    document.getElementById('nv_hoten').focus();
+    return;
+  }
+  if (!id && !username) {
+    alert('Vui lòng nhập Tên đăng nhập!');
+    document.getElementById('nv_user').focus();
+    return;
+  }
   const res = await fetch('/api/nhanvien', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({
       id: id ? parseInt(id) : null,
-      ho_ten: document.getElementById('nv_hoten').value,
-      so_cchn: document.getElementById('nv_cchn').value,
-      chuc_vu: document.getElementById('nv_chucvu').value,
-      so_dien_thoai: document.getElementById('nv_sdt').value,
-      username: document.getElementById('nv_user').value,
+      ho_ten,
+      so_cchn: document.getElementById('nv_cchn').value.trim(),
+      chuc_vu: document.getElementById('nv_chucvu').value.trim(),
+      so_dien_thoai: document.getElementById('nv_sdt').value.trim(),
+      username,
       password: document.getElementById('nv_pw').value
     })
   });
-  if (!res.ok) { alert('Lỗi lưu nhân viên!'); return; }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    alert(err.detail || 'Lỗi lưu nhân viên!');
+    return;
+  }
   clearNvForm();
   loadNhanVien();
 }
@@ -224,10 +285,16 @@ async function toggleNv(id, field, val) {
   });
 }
 
-async function resetPw(id) {
-  if (!confirm('Reset mật khẩu về 123456?')) return;
-  await fetch(`/api/nhanvien/${id}/reset-pw`, {method: 'POST'});
-  alert('Đã reset mật khẩu về 123456!');
+async function delNv(id) {
+  if (!IS_ADMIN) { alert('Chỉ quản trị viên mới có quyền xóa!'); return; }
+  if (!confirm('Bạn có chắc muốn xóa cán bộ/nhân viên này?')) return;
+  const res = await fetch(`/api/nhanvien/${id}`, {method: 'DELETE'});
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    alert(err.detail || 'Không thể xóa cán bộ/nhân viên!');
+    return;
+  }
+  loadNhanVien();
 }
 
 loadDonVi();

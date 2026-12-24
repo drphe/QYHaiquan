@@ -1,5 +1,6 @@
 import io
 import os
+import re
 import hashlib
 import secrets
 from datetime import datetime
@@ -23,12 +24,23 @@ def ensure_schema_migrations():
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {col_type}"))
                 conn.commit()
         add_col("dm_thuoc", "ngay_nhap", "VARCHAR(20) DEFAULT ''")
+        add_col("dm_thuoc", "loai", "VARCHAR(50) DEFAULT 'Thuốc'")
         add_col("kcb_dot_kham", "gio_kham", "VARCHAR(10) DEFAULT ''")
         add_col("kcb_dot_kham", "cap_bac", "VARCHAR(50) DEFAULT ''")
         add_col("kcb_dot_kham", "chuc_vu", "VARCHAR(100) DEFAULT ''")
         add_col("kcb_dot_kham", "trieu_chung", "TEXT DEFAULT ''")
         add_col("kcb_dot_kham", "ten_icd", "VARCHAR(255) DEFAULT ''")
         add_col("kcb_dot_kham", "is_locked", "BOOLEAN DEFAULT 0")
+        add_col("don_vi_config", "dia_chi", "VARCHAR(255) DEFAULT ''")
+        add_col("don_vi_config", "logo_url", "VARCHAR(255) DEFAULT ''")
+        add_col("kcb_dot_kham", "ma_kcb", "VARCHAR(30) DEFAULT ''")
+        add_col("kcb_dot_kham", "ct_tinh_trang", "TEXT DEFAULT ''")
+        add_col("kcb_dot_kham", "ct_chan_doan", "TEXT DEFAULT ''")
+        add_col("kcb_dot_kham", "ct_phuong_tien", "VARCHAR(150) DEFAULT ''")
+        add_col("kcb_dot_kham", "ct_thoi_gian", "VARCHAR(50) DEFAULT ''")
+        add_col("kcb_dot_kham", "ct_benh_vien", "VARCHAR(255) DEFAULT ''")
+        add_col("kcb_dot_kham", "ct_dung_tuyen", "BOOLEAN DEFAULT 1")
+        add_col("kcb_dot_kham", "ct_bac_si", "VARCHAR(255) DEFAULT ''")
 
 ensure_schema_migrations()
 
@@ -54,6 +66,99 @@ def get_current_user(request: Request):
     if token and token in SESSIONS:
         return SESSIONS[token]
     return None
+
+def generate_ma_kcb(db: Session, ngay_kham: str = "") -> str:
+    """Tạo mã KCB dạng YYMMDD-XXXXX; XXXXX là STT tăng dần từ đầu năm dương lịch (reset mỗi năm)."""
+    ds = (ngay_kham or "").strip()[:10]
+    try:
+        dt = datetime.strptime(ds, "%Y-%m-%d")
+    except Exception:
+        dt = datetime.now()
+    yy = dt.strftime("%y")
+    yymmdd = dt.strftime("%y%m%d")
+    # Tìm số thứ tự lớn nhất trong cùng năm dương lịch (tiền tố YY)
+    rows = db.query(models.KcbDotKham.ma_kcb).filter(models.KcbDotKham.ma_kcb.like(f"{yy}%-%")).all()
+    max_seq = 0
+    for (code,) in rows:
+        if code and "-" in code:
+            part = code.rsplit("-", 1)[-1].strip()
+            if part.isdigit():
+                val = int(part)
+                if val > max_seq:
+                    max_seq = val
+    next_seq = max_seq + 1
+    candidate = f"{yymmdd}-{next_seq:05d}"
+    # Đảm bảo tuyệt đối không trùng mã
+    while db.query(models.KcbDotKham.id).filter(models.KcbDotKham.ma_kcb == candidate).first():
+        next_seq += 1
+        candidate = f"{yymmdd}-{next_seq:05d}"
+    return candidate
+
+def has_chuyen_tuyen(r) -> bool:
+    return bool(
+        (r.ct_benh_vien or "").strip()
+        or (r.ct_tinh_trang or "").strip()
+        or (r.ct_chan_doan or "").strip()
+        or (r.ct_phuong_tien or "").strip()
+    )
+
+def _read_three_digits_vi(n: int, full: bool) -> str:
+    digits = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"]
+    tram = n // 100
+    chuc = (n % 100) // 10
+    donvi = n % 10
+    res = []
+    if tram > 0 or full:
+        res.append(digits[tram] + " trăm")
+    if chuc > 1:
+        res.append(digits[chuc] + " mươi")
+        if donvi == 1:
+            res.append("mốt")
+        elif donvi == 5:
+            res.append("lăm")
+        elif donvi > 0:
+            res.append(digits[donvi])
+    elif chuc == 1:
+        res.append("mười")
+        if donvi == 5:
+            res.append("lăm")
+        elif donvi > 0:
+            res.append(digits[donvi])
+    elif donvi > 0:
+        if tram > 0 or full:
+            res.append("lẻ")
+        res.append(digits[donvi])
+    return " ".join(res)
+
+def number_to_vnd_words(amount: float) -> str:
+    n = int(round(float(amount or 0)))
+    if n == 0:
+        return "Không đồng"
+    if n < 0:
+        return "Âm " + number_to_vnd_words(-n).lower()
+    units = ["", " nghìn", " triệu", " tỷ", " nghìn tỷ", " triệu tỷ"]
+    groups = []
+    while n > 0:
+        groups.append(n % 1000)
+        n //= 1000
+    parts = []
+    for i in range(len(groups) - 1, -1, -1):
+        g = groups[i]
+        if g == 0:
+            continue
+        full = i < len(groups) - 1
+        txt = _read_three_digits_vi(g, full)
+        parts.append(txt + units[i])
+    s = " ".join(parts).strip()
+    return (s[0].upper() + s[1:] + " đồng chẵn") if s else "Không đồng"
+
+def require_admin(request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(401, "Vui lòng đăng nhập!")
+    if not user.get("is_admin"):
+        raise HTTPException(403, "Chỉ quản trị viên (admin) mới có quyền thực hiện thao tác này!")
+    return user
 
 def seed_initial_data():
     db = SessionLocal()
@@ -182,7 +287,7 @@ def page_nhapkho(request: Request):
     user = get_current_user(request)
     if not user:
         return RedirectResponse(url="/login", status_code=302)
-    return templates.TemplateResponse(request=request, name="nhapkho.html", context={"user": user})
+    return RedirectResponse(url="/khothuoc?tab=nhapkho", status_code=302)
 
 @app.get("/kcb", response_class=HTMLResponse)
 def page_kcb(request: Request):
@@ -202,6 +307,8 @@ def get_donvi(db: Session = Depends(get_db)):
             "ten_don_vi_ql": cfg.ten_don_vi_ql if cfg else "",
             "ma_don_vi": cfg.ma_don_vi if cfg else "",
             "ten_don_vi": cfg.ten_don_vi if cfg else "",
+            "dia_chi": cfg.dia_chi if cfg else "",
+            "logo_url": cfg.logo_url if cfg else "",
         },
         "phong_ban": [
             {"id": p.id, "ten_phong_ban": p.ten_phong_ban, "ten_viet_tat": p.ten_viet_tat, "ds_don_vi_cap_duoi": p.ds_don_vi_cap_duoi}
@@ -219,7 +326,53 @@ def save_donvi(data: dict, db: Session = Depends(get_db)):
     cfg.ten_don_vi_ql = data.get("ten_don_vi_ql", "")
     cfg.ma_don_vi = data.get("ma_don_vi", "")
     cfg.ten_don_vi = data.get("ten_don_vi", "")
+    if "dia_chi" in data:
+        cfg.dia_chi = data.get("dia_chi", "")
     db.commit()
+    return {"status": "ok"}
+
+@app.post("/api/donvi/logo")
+async def upload_donvi_logo(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in (".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif"):
+        raise HTTPException(400, "Chỉ hỗ trợ định dạng ảnh PNG, JPG, SVG, WEBP, GIF!")
+    data_bytes = await file.read()
+    if not data_bytes:
+        raise HTTPException(400, "Tệp ảnh rỗng!")
+    if len(data_bytes) > 5 * 1024 * 1024:
+        raise HTTPException(400, "Kích thước logo tối đa 5MB!")
+    # Xóa các logo cũ nếu khác phần mở rộng
+    for old_name in os.listdir(STATIC_DIR):
+        if old_name.startswith("unit_logo."):
+            try:
+                os.remove(os.path.join(STATIC_DIR, old_name))
+            except Exception:
+                pass
+    filename = f"unit_logo{ext}"
+    save_path = os.path.join(STATIC_DIR, filename)
+    with open(save_path, "wb") as out_f:
+        out_f.write(data_bytes)
+    logo_url = f"/static/{filename}?v={int(datetime.now().timestamp())}"
+    cfg = db.query(models.DonViConfig).first()
+    if not cfg:
+        cfg = models.DonViConfig()
+        db.add(cfg)
+    cfg.logo_url = logo_url
+    db.commit()
+    return {"status": "ok", "logo_url": logo_url}
+
+@app.delete("/api/donvi/logo")
+def delete_donvi_logo(db: Session = Depends(get_db)):
+    for old_name in os.listdir(STATIC_DIR):
+        if old_name.startswith("unit_logo."):
+            try:
+                os.remove(os.path.join(STATIC_DIR, old_name))
+            except Exception:
+                pass
+    cfg = db.query(models.DonViConfig).first()
+    if cfg:
+        cfg.logo_url = ""
+        db.commit()
     return {"status": "ok"}
 
 @app.post("/api/phongban")
@@ -260,28 +413,39 @@ def list_nhanvien(db: Session = Depends(get_db)):
     ]
 
 @app.post("/api/nhanvien")
-def save_nhanvien(data: dict, db: Session = Depends(get_db)):
+def save_nhanvien(request: Request, data: dict, db: Session = Depends(get_db)):
+    require_admin(request)
     nv_id = data.get("id")
+    ho_ten = (data.get("ho_ten") or "").strip()
+    username = (data.get("username") or "").strip()
+    if not ho_ten:
+        raise HTTPException(400, "Vui lòng nhập Họ và tên cán bộ/nhân viên!")
     if nv_id:
         nv = db.query(models.NhanVien).get(nv_id)
         if not nv:
             raise HTTPException(404)
-        nv.ho_ten = data.get("ho_ten", nv.ho_ten)
-        nv.so_cchn = data.get("so_cchn", "")
-        nv.chuc_vu = data.get("chuc_vu", "")
-        nv.so_dien_thoai = data.get("so_dien_thoai", "")
-        nv.username = data.get("username", nv.username)
+        nv.ho_ten = ho_ten
+        nv.so_cchn = (data.get("so_cchn") or "").strip()
+        nv.chuc_vu = (data.get("chuc_vu") or "").strip()
+        nv.so_dien_thoai = (data.get("so_dien_thoai") or "").strip()
+        if username:
+            dup = db.query(models.NhanVien).filter(models.NhanVien.username == username, models.NhanVien.id != nv.id).first()
+            if dup:
+                raise HTTPException(400, "Tên đăng nhập đã tồn tại")
+            nv.username = username
         if data.get("password"):
             nv.password_hash = hash_pw(data["password"])
     else:
-        if db.query(models.NhanVien).filter_by(username=data.get("username")).first():
+        if not username:
+            raise HTTPException(400, "Vui lòng nhập Tên đăng nhập!")
+        if db.query(models.NhanVien).filter_by(username=username).first():
             raise HTTPException(400, "Tên đăng nhập đã tồn tại")
         nv = models.NhanVien(
-            ho_ten=data.get("ho_ten", ""),
-            so_cchn=data.get("so_cchn", ""),
-            chuc_vu=data.get("chuc_vu", ""),
-            so_dien_thoai=data.get("so_dien_thoai", ""),
-            username=data.get("username", ""),
+            ho_ten=ho_ten,
+            so_cchn=(data.get("so_cchn") or "").strip(),
+            chuc_vu=(data.get("chuc_vu") or "").strip(),
+            so_dien_thoai=(data.get("so_dien_thoai") or "").strip(),
+            username=username,
             password_hash=hash_pw(data.get("password") or "123456"),
             is_admin=bool(data.get("is_admin", False)),
             is_active=bool(data.get("is_active", True)),
@@ -291,7 +455,8 @@ def save_nhanvien(data: dict, db: Session = Depends(get_db)):
     return {"status": "ok", "id": nv.id}
 
 @app.post("/api/nhanvien/{nv_id}/toggle")
-def toggle_nhanvien(nv_id: int, data: dict, db: Session = Depends(get_db)):
+def toggle_nhanvien(request: Request, nv_id: int, data: dict, db: Session = Depends(get_db)):
+    require_admin(request)
     nv = db.query(models.NhanVien).get(nv_id)
     if not nv:
         raise HTTPException(404)
@@ -303,13 +468,28 @@ def toggle_nhanvien(nv_id: int, data: dict, db: Session = Depends(get_db)):
     return {"status": "ok"}
 
 @app.post("/api/nhanvien/{nv_id}/reset-pw")
-def reset_pw_nhanvien(nv_id: int, db: Session = Depends(get_db)):
+def reset_pw_nhanvien(request: Request, nv_id: int, db: Session = Depends(get_db)):
+    require_admin(request)
     nv = db.query(models.NhanVien).get(nv_id)
     if not nv:
         raise HTTPException(404)
     nv.password_hash = hash_pw("123456")
     db.commit()
     return {"status": "ok", "msg": "Đã reset mật khẩu về 123456"}
+
+@app.delete("/api/nhanvien/{nv_id}")
+def delete_nhanvien(request: Request, nv_id: int, db: Session = Depends(get_db)):
+    user = require_admin(request)
+    nv = db.query(models.NhanVien).get(nv_id)
+    if not nv:
+        raise HTTPException(404, "Không tìm thấy cán bộ/nhân viên")
+    if nv.username == "admin":
+        raise HTTPException(400, "Không thể xóa tài khoản admin mặc định!")
+    if user.get("id") == nv.id:
+        raise HTTPException(400, "Không thể tự xóa tài khoản đang đăng nhập!")
+    db.delete(nv)
+    db.commit()
+    return {"status": "ok"}
 
 # ==================== API: DANH MỤC KHO ====================
 @app.get("/api/dm/kho")
@@ -475,13 +655,14 @@ def list_phieunhap(db: Session = Depends(get_db)):
 
 @app.post("/api/nhapkho")
 def save_phieunhap(data: dict, db: Session = Depends(get_db)):
+    ngay_nhap_val = (data.get("ngay_thang") or "").strip() or datetime.now().strftime("%Y-%m-%d")
     phieu = models.PhieuNhapKho(
         kho_nhap_ten=data.get("kho_nhap_ten", ""),
         loai_nhap=data.get("loai_nhap", "Nhập kho"),
         so_ct=data.get("so_ct", ""),
         theo_hoa_don=bool(data.get("theo_hoa_don", False)),
         so_hoa_don=data.get("so_hoa_don", ""),
-        ngay_thang=data.get("ngay_thang", ""),
+        ngay_thang=ngay_nhap_val,
         gio_phut=data.get("gio_phut", ""),
         ngay_hoa_don=data.get("ngay_hoa_don", ""),
         nguoi_nhap_hang=data.get("nguoi_nhap_hang", ""),
@@ -501,8 +682,9 @@ def save_phieunhap(data: dict, db: Session = Depends(get_db)):
         dg = float(item.get("don_gia_sau_thue") or 0)
         tt = sl * dg
         tong += tt
+        loai_val = (item.get("loai") or "Thuốc").strip() or "Thuốc"
         ct = models.PhieuNhapKhoCT(
-            loai=item.get("loai", "Thuốc"),
+            loai=loai_val,
             ten_hang=ten,
             hoat_chat=item.get("hoat_chat", ""),
             cach_dung=item.get("cach_dung", ""),
@@ -517,16 +699,19 @@ def save_phieunhap(data: dict, db: Session = Depends(get_db)):
         phieu.chi_tiet.append(ct)
         thuoc = db.query(models.DmThuoc).filter(models.DmThuoc.ten_thuoc == ten).first()
         if thuoc:
-            thuoc.ton_kho = (thuoc.ton_kho or 0) + sl
+            thuoc.loai = loai_val
+            thuoc.ton_kho = float(thuoc.ton_kho or 0) + sl
             thuoc.don_gia = dg if dg > 0 else thuoc.don_gia
-            thuoc.ngay_nhap = data.get("ngay_thang", "") or datetime.now().strftime("%Y-%m-%d")
+            thuoc.ngay_nhap = ngay_nhap_val
             thuoc.han_sd = item.get("han_sd", "") or thuoc.han_sd
         else:
             db.add(models.DmThuoc(
+                loai=loai_val,
                 ten_thuoc=ten, hoat_chat=item.get("hoat_chat", ""),
                 cach_dung=item.get("cach_dung", ""), dvt=item.get("dvt", "Viên"),
                 don_gia=dg, ton_kho=sl, nuoc_sx=item.get("nuoc_sx", ""),
-                lo_sx=item.get("lo_sx", ""), han_sd=item.get("han_sd", "")
+                lo_sx=item.get("lo_sx", ""), han_sd=item.get("han_sd", ""),
+                ngay_nhap=ngay_nhap_val
             ))
     phieu.tong_tt = tong
     db.add(phieu)
@@ -535,20 +720,32 @@ def save_phieunhap(data: dict, db: Session = Depends(get_db)):
 
 # ==================== API: ĐĂNG KÝ KCB ====================
 @app.get("/api/kcb")
-def list_kcb(ngay: str = "", q: str = "", db: Session = Depends(get_db)):
+def list_kcb(ngay: str = "", from_date: str = "", to_date: str = "", q: str = "", db: Session = Depends(get_db)):
     query = db.query(models.KcbDotKham)
-    if ngay:
+    if from_date:
+        query = query.filter(models.KcbDotKham.ngay_kham >= from_date)
+    if to_date:
+        query = query.filter(models.KcbDotKham.ngay_kham <= to_date)
+    if not from_date and not to_date and ngay:
         query = query.filter(models.KcbDotKham.ngay_kham == ngay)
     if q:
-        like = f"%{q}%"
-        query = query.filter((models.KcbDotKham.ho_ten_bn.ilike(like)) | (models.KcbDotKham.don_vi_bn.ilike(like)))
+        like = f"%{q.strip()}%"
+        query = query.filter(
+            (models.KcbDotKham.ma_kcb.ilike(like))
+            | (models.KcbDotKham.ho_ten_bn.ilike(like))
+            | (models.KcbDotKham.don_vi_bn.ilike(like))
+        )
     rows = query.order_by(models.KcbDotKham.id.desc()).all()
     return [
-        {"id": r.id, "ngay_kham": r.ngay_kham, "ho_ten_bn": r.ho_ten_bn, "nam_sinh": r.nam_sinh,
+        {"id": r.id, "ma_kcb": r.ma_kcb or "", "ngay_kham": r.ngay_kham, "ho_ten_bn": r.ho_ten_bn, "nam_sinh": r.nam_sinh,
          "don_vi_bn": r.don_vi_bn, "bac_si_ten": r.bac_si_ten, "ma_icd": r.ma_icd,
-         "chan_doan": r.chan_doan, "tong_cong": r.tong_cong, "is_locked": bool(r.is_locked), "gio_kham": r.gio_kham or ""}
+         "chan_doan": r.chan_doan, "tong_cong": r.tong_cong, "is_locked": bool(r.is_locked), "has_chuyen_tuyen": has_chuyen_tuyen(r), "gio_kham": r.gio_kham or ""}
         for r in rows
     ]
+
+@app.get("/api/kcb/next-code")
+def get_next_ma_kcb(ngay: str = "", db: Session = Depends(get_db)):
+    return {"ma_kcb": generate_ma_kcb(db, ngay)}
 
 @app.post("/api/kcb")
 def save_kcb(data: dict, db: Session = Depends(get_db)):
@@ -557,14 +754,25 @@ def save_kcb(data: dict, db: Session = Depends(get_db)):
         dk = db.query(models.KcbDotKham).get(kid)
         if not dk:
             raise HTTPException(404)
+        if has_chuyen_tuyen(dk):
+            raise HTTPException(400, "Bệnh nhân đã chuyển tuyến! Vui lòng hủy chuyển tuyến và mở hồ sơ trước khi sửa.")
         if dk.is_locked:
             raise HTTPException(400, "Hồ sơ đang bị khóa, không thể sửa!")
+        # Hoàn lại tồn kho cho các thuốc đã kê trước đó trước khi cập nhật đơn mới
+        for old_t in dk.thuoc_ct:
+            old_ten = (old_t.ten_thuoc or "").strip()
+            if old_ten:
+                tm = db.query(models.DmThuoc).filter(models.DmThuoc.ten_thuoc == old_ten).first()
+                if tm:
+                    tm.ton_kho = float(tm.ton_kho or 0) + float(old_t.so_luong or 0)
         dk.thuoc_ct.clear()
         dk.dvkt_ct.clear()
     else:
         dk = models.KcbDotKham()
         db.add(dk)
-    dk.ngay_kham = data.get("ngay_kham", datetime.now().strftime("%Y-%m-%d"))
+    dk.ngay_kham = (data.get("ngay_kham") or "").strip() or datetime.now().strftime("%Y-%m-%d")
+    if not (dk.ma_kcb or "").strip():
+        dk.ma_kcb = generate_ma_kcb(db, dk.ngay_kham)
     dk.gio_kham = data.get("gio_kham", "")
     dk.ho_ten_bn = data.get("ho_ten_bn", "")
     dk.nam_sinh = data.get("nam_sinh", "")
@@ -584,13 +792,18 @@ def save_kcb(data: dict, db: Session = Depends(get_db)):
     dk.ghi_chu = data.get("ghi_chu", "")
     t_thuoc = 0.0
     for t in data.get("thuoc", []):
-        if not t.get("ten_thuoc"): continue
+        ten_th = (t.get("ten_thuoc") or "").strip()
+        if not ten_th: continue
         sl = float(t.get("so_luong") or 0)
         dg = float(t.get("don_gia") or 0)
         tt = sl * dg
         t_thuoc += tt
+        tm = db.query(models.DmThuoc).filter(models.DmThuoc.ten_thuoc == ten_th).first()
+        if tm:
+            tm.ton_kho = float(tm.ton_kho or 0) - sl
         dk.thuoc_ct.append(models.KcbThuocCT(
-            ten_thuoc=t["ten_thuoc"], dvt=t.get("dvt", ""), cach_dung=t.get("cach_dung", ""),
+            thuoc_id=tm.id if tm else None,
+            ten_thuoc=ten_th, dvt=t.get("dvt", ""), cach_dung=t.get("cach_dung", ""),
             so_luong=sl, don_gia=dg, thanh_tien=tt
         ))
     t_dvkt = 0.0
@@ -608,7 +821,7 @@ def save_kcb(data: dict, db: Session = Depends(get_db)):
     dk.tong_tien_dvkt = t_dvkt
     dk.tong_cong = t_thuoc + t_dvkt
     db.commit()
-    return {"status": "ok", "id": dk.id, "tong_cong": dk.tong_cong}
+    return {"status": "ok", "id": dk.id, "ma_kcb": dk.ma_kcb, "tong_cong": dk.tong_cong}
 
 # ==================== TRANG & API: DANH SÁCH CÁN BỘ, NHÂN VIÊN ====================
 @app.get("/canbo", response_class=HTMLResponse)
@@ -1062,22 +1275,150 @@ def get_kcb_detail(kcb_id: int, db: Session = Depends(get_db)):
     if not r:
         raise HTTPException(404)
     return {
-        "id": r.id, "ngay_kham": r.ngay_kham, "gio_kham": r.gio_kham or "",
+        "id": r.id, "ma_kcb": r.ma_kcb or "", "ngay_kham": r.ngay_kham, "gio_kham": r.gio_kham or "",
         "ho_ten_bn": r.ho_ten_bn, "nam_sinh": r.nam_sinh or "", "gioi_tinh": r.gioi_tinh or "Nam",
         "cap_bac": r.cap_bac or "", "chuc_vu": r.chuc_vu or "", "don_vi_bn": r.don_vi_bn or "",
         "so_the_bhyt": r.so_the_bhyt or "", "noi_dk_kcb_ten": r.noi_dk_kcb_ten or "",
         "trieu_chung": r.trieu_chung or "", "bac_si_ten": r.bac_si_ten or "",
         "ma_icd": r.ma_icd or "", "ten_icd": r.ten_icd or "", "chan_doan": r.chan_doan or "",
-        "is_locked": bool(r.is_locked), "tong_cong": r.tong_cong or 0,
+        "is_locked": bool(r.is_locked), "has_chuyen_tuyen": has_chuyen_tuyen(r), "tong_cong": r.tong_cong or 0,
         "dvkt": [{"ma_dvkt": d.ma_dvkt, "ten_dvkt": d.ten_dvkt, "dvt": d.dvt, "so_luong": d.so_luong, "don_gia": d.don_gia} for d in r.dvkt_ct],
         "thuoc": [{"ten_thuoc": t.ten_thuoc, "cach_dung": t.cach_dung, "dvt": t.dvt, "so_luong": t.so_luong, "don_gia": t.don_gia} for t in r.thuoc_ct],
+        "ct_tinh_trang": r.ct_tinh_trang or "",
+        "ct_chan_doan": r.ct_chan_doan or "",
+        "ct_phuong_tien": r.ct_phuong_tien or "",
+        "ct_thoi_gian": r.ct_thoi_gian or "",
+        "ct_benh_vien": r.ct_benh_vien or "",
+        "ct_dung_tuyen": True if r.ct_dung_tuyen is None else bool(r.ct_dung_tuyen),
+        "ct_bac_si": r.ct_bac_si or "",
     }
+
+@app.post("/api/kcb/{kcb_id}/chuyentuyen")
+def save_chuyentuyen(kcb_id: int, data: dict, db: Session = Depends(get_db)):
+    r = db.query(models.KcbDotKham).get(kcb_id)
+    if not r:
+        raise HTTPException(404, "Không tìm thấy hồ sơ KCB")
+    r.ct_tinh_trang = (data.get("ct_tinh_trang") or "").strip()
+    r.ct_chan_doan = (data.get("ct_chan_doan") or "").strip()
+    r.ct_phuong_tien = (data.get("ct_phuong_tien") or "").strip()
+    r.ct_thoi_gian = (data.get("ct_thoi_gian") or "").strip()
+    r.ct_benh_vien = (data.get("ct_benh_vien") or "").strip()
+    r.ct_dung_tuyen = bool(data.get("ct_dung_tuyen", True))
+    r.ct_bac_si = (data.get("ct_bac_si") or "").strip()
+    transferred = has_chuyen_tuyen(r)
+    if transferred:
+        r.is_locked = True
+    db.commit()
+    return {"status": "ok", "id": r.id, "is_locked": bool(r.is_locked), "has_chuyen_tuyen": transferred}
+
+@app.post("/api/kcb/{kcb_id}/huy-chuyentuyen")
+def cancel_chuyentuyen(kcb_id: int, db: Session = Depends(get_db)):
+    r = db.query(models.KcbDotKham).get(kcb_id)
+    if not r:
+        raise HTTPException(404, "Không tìm thấy hồ sơ KCB")
+    r.ct_tinh_trang = ""
+    r.ct_chan_doan = ""
+    r.ct_phuong_tien = ""
+    r.ct_thoi_gian = ""
+    r.ct_benh_vien = ""
+    r.ct_dung_tuyen = True
+    r.ct_bac_si = ""
+    db.commit()
+    return {"status": "ok", "id": r.id, "is_locked": bool(r.is_locked), "has_chuyen_tuyen": False}
+
+@app.get("/kcb/{kcb_id}/print/{form_type}", response_class=HTMLResponse)
+def print_kcb_form(kcb_id: int, form_type: str, request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(url="/login", status_code=302)
+    if form_type not in ("donthuoc", "dvkt", "thanhtoan", "chuyentuyen"):
+        raise HTTPException(400, "Loại biểu mẫu in không hợp lệ")
+    r = db.query(models.KcbDotKham).get(kcb_id)
+    if not r:
+        raise HTTPException(404, "Không tìm thấy hồ sơ KCB")
+    if not (r.ma_kcb or "").strip():
+        r.ma_kcb = generate_ma_kcb(db, r.ngay_kham)
+        db.commit()
+    cfg = db.query(models.DonViConfig).first()
+    logo_url = (cfg.logo_url if cfg and cfg.logo_url else "") or "/static/logo.svg"
+    # Tách ngày/tháng/năm để hiển thị theo mẫu Việt Nam
+    try:
+        dt = datetime.strptime((r.ngay_kham or "")[:10], "%Y-%m-%d")
+    except Exception:
+        dt = datetime.now()
+    # Chuẩn hóa định dạng ngày sinh nếu là YYYY-MM-DD
+    ns_disp = r.nam_sinh or ""
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", ns_disp):
+        p = ns_disp.split("-")
+        ns_disp = f"{p[2]}/{p[1]}/{p[0]}"
+    # Ghép các mã ICD và tên bệnh tương ứng
+    icd_codes = [x.strip() for x in re.split(r"[;,]+", r.ma_icd or "") if x.strip()]
+    icd_names = [x.strip() for x in re.split(r"[;,]+", r.ten_icd or "") if x.strip()]
+    icd_parts = []
+    for idx_i, code in enumerate(icd_codes):
+        nm = icd_names[idx_i] if idx_i < len(icd_names) else ""
+        icd_parts.append(f"{code} - {nm}" if nm else code)
+    if not icd_codes and r.ten_icd:
+        icd_parts.append(r.ten_icd.strip())
+    icd_text = "; ".join(icd_parts)
+    bs_cd = (r.chan_doan or "").strip()
+    if icd_text and bs_cd:
+        chandoan_full = f"{icd_text} ({bs_cd})"
+    elif bs_cd:
+        chandoan_full = f"({bs_cd})"
+    else:
+        chandoan_full = icd_text
+
+    # Tách Thuốc (I) và Vật tư y tế (II) cho Bảng kê A4 ngang
+    thuoc_items = []
+    vattu_items = []
+    for t in r.thuoc_ct:
+        dm_t = None
+        if t.thuoc_id:
+            dm_t = db.query(models.DmThuoc).get(t.thuoc_id)
+        if not dm_t and t.ten_thuoc:
+            dm_t = db.query(models.DmThuoc).filter(models.DmThuoc.ten_thuoc == t.ten_thuoc.strip()).first()
+        loai_low = (dm_t.loai if dm_t and dm_t.loai else "").strip().lower()
+        if "vật tư" in loai_low or "vat tu" in loai_low or loai_low == "vt":
+            vattu_items.append(t)
+        else:
+            thuoc_items.append(t)
+    tong_thuoc_only = sum(float(x.thanh_tien or 0) for x in thuoc_items)
+    tong_vattu_only = sum(float(x.thanh_tien or 0) for x in vattu_items)
+    tong_dvkt_only = sum(float(x.thanh_tien or 0) for x in r.dvkt_ct)
+    tong_bang_ke = tong_thuoc_only + tong_vattu_only + tong_dvkt_only
+
+    return templates.TemplateResponse(
+        request=request,
+        name="print_kcb.html",
+        context={
+            "form_type": form_type,
+            "kcb": r,
+            "cfg": cfg,
+            "user": user,
+            "logo_url": logo_url,
+            "ngay_str": dt.strftime("%d"),
+            "thang_str": dt.strftime("%m"),
+            "nam_str": dt.strftime("%Y"),
+            "ns_disp": ns_disp,
+            "chandoan_full": chandoan_full,
+            "thuoc_items": thuoc_items,
+            "vattu_items": vattu_items,
+            "tong_thuoc_only": tong_thuoc_only,
+            "tong_vattu_only": tong_vattu_only,
+            "tong_dvkt_only": tong_dvkt_only,
+            "tong_bang_ke": tong_bang_ke,
+            "tong_bang_chu": number_to_vnd_words(tong_bang_ke),
+        }
+    )
 
 @app.post("/api/kcb/{kcb_id}/toggle-lock")
 def toggle_lock_kcb(kcb_id: int, db: Session = Depends(get_db)):
     r = db.query(models.KcbDotKham).get(kcb_id)
     if not r:
         raise HTTPException(404)
+    if r.is_locked and has_chuyen_tuyen(r):
+        raise HTTPException(400, "Bệnh nhân đã chuyển tuyến! Vui lòng nhấn 'Hủy chuyển tuyến' trước khi mở hồ sơ.")
     r.is_locked = not bool(r.is_locked)
     db.commit()
     return {"status": "ok", "is_locked": r.is_locked}
@@ -1087,8 +1428,17 @@ def delete_kcb(kcb_id: int, db: Session = Depends(get_db)):
     r = db.query(models.KcbDotKham).get(kcb_id)
     if not r:
         raise HTTPException(404)
+    if has_chuyen_tuyen(r):
+        raise HTTPException(400, "Bệnh nhân đã chuyển tuyến! Vui lòng hủy chuyển tuyến và mở hồ sơ trước khi xóa.")
     if r.is_locked:
         raise HTTPException(400, "Hồ sơ đang bị khóa, không thể xóa!")
+    # Hoàn lại tồn kho thuốc khi xóa hồ sơ KCB
+    for old_t in r.thuoc_ct:
+        old_ten = (old_t.ten_thuoc or "").strip()
+        if old_ten:
+            tm = db.query(models.DmThuoc).filter(models.DmThuoc.ten_thuoc == old_ten).first()
+            if tm:
+                tm.ton_kho = float(tm.ton_kho or 0) + float(old_t.so_luong or 0)
     db.delete(r)
     db.commit()
     return {"status": "ok"}
@@ -1101,10 +1451,25 @@ def page_khothuoc(request: Request):
         return RedirectResponse(url="/login", status_code=302)
     return templates.TemplateResponse(request=request, name="khothuoc.html", context={"user": user})
 
+@app.get("/api/khothuoc/loai")
+def list_khothuoc_loai(db: Session = Depends(get_db)):
+    vals = set()
+    for (v,) in db.query(models.DmThuoc.loai).distinct().all():
+        if v and str(v).strip():
+            vals.add(str(v).strip())
+    for (v,) in db.query(models.PhieuNhapKhoCT.loai).distinct().all():
+        if v and str(v).strip():
+            vals.add(str(v).strip())
+    for default_loai in ("Thuốc", "Vật tư", "Trang bị"):
+        vals.add(default_loai)
+    return sorted(vals)
+
 @app.get("/api/khothuoc")
-def list_khothuoc(exp: str = "all", q: str = "", db: Session = Depends(get_db)):
+def list_khothuoc(exp: str = "all", loai: str = "all", q: str = "", db: Session = Depends(get_db)):
     from datetime import timedelta
     query = db.query(models.DmThuoc)
+    if loai and loai != "all":
+        query = query.filter(models.DmThuoc.loai == loai)
     if q:
         like = f"%{q}%"
         query = query.filter((models.DmThuoc.ten_thuoc.ilike(like)) | (models.DmThuoc.hoat_chat.ilike(like)))
@@ -1129,12 +1494,50 @@ def list_khothuoc(exp: str = "all", q: str = "", db: Session = Depends(get_db)):
         sl = float(r.ton_kho or 0)
         dg = float(r.don_gia or 0)
         result.append({
-            "id": r.id, "ten_thuoc": r.ten_thuoc, "hoat_chat": r.hoat_chat or "",
+            "id": r.id, "loai": (r.loai or "Thuốc"), "ten_thuoc": r.ten_thuoc, "hoat_chat": r.hoat_chat or "",
             "dvt": r.dvt or "", "cach_dung": r.cach_dung or "",
             "ngay_nhap": r.ngay_nhap or "", "ton_kho": sl, "don_gia": dg,
             "thanh_tien": sl * dg, "han_sd": r.han_sd or "", "days_left": days_left
         })
     return result
+
+@app.post("/api/khothuoc/{tid}")
+def update_khothuoc(tid: int, data: dict, db: Session = Depends(get_db)):
+    t = db.query(models.DmThuoc).get(tid)
+    if not t:
+        raise HTTPException(404, "Không tìm thấy thuốc")
+    if "loai" in data:
+        t.loai = (data.get("loai") or "Thuốc").strip() or "Thuốc"
+    if "ten_thuoc" in data:
+        ten = (data.get("ten_thuoc") or "").strip()
+        if not ten:
+            raise HTTPException(400, "Tên thuốc không được để trống")
+        t.ten_thuoc = ten
+    if "hoat_chat" in data:
+        t.hoat_chat = (data.get("hoat_chat") or "").strip()
+    if "dvt" in data:
+        t.dvt = (data.get("dvt") or "").strip()
+    if "cach_dung" in data:
+        t.cach_dung = (data.get("cach_dung") or "").strip()
+    if "ngay_nhap" in data:
+        t.ngay_nhap = (data.get("ngay_nhap") or "").strip()
+    if "ton_kho" in data:
+        t.ton_kho = float(data.get("ton_kho") or 0)
+    if "don_gia" in data:
+        t.don_gia = float(data.get("don_gia") or 0)
+    if "han_sd" in data:
+        t.han_sd = (data.get("han_sd") or "").strip()
+    db.commit()
+    return {"status": "ok", "id": t.id, "thanh_tien": float(t.ton_kho or 0) * float(t.don_gia or 0)}
+
+@app.delete("/api/khothuoc/{tid}")
+def delete_khothuoc(tid: int, db: Session = Depends(get_db)):
+    t = db.query(models.DmThuoc).get(tid)
+    if not t:
+        raise HTTPException(404, "Không tìm thấy thuốc/vật tư")
+    db.delete(t)
+    db.commit()
+    return {"status": "ok"}
 
 @app.get("/api/khothuoc/baocao")
 def baocao_nhap_xuat(from_date: str = "", to_date: str = "", db: Session = Depends(get_db)):
@@ -1176,3 +1579,474 @@ def export_baocao_nhap_xuat(from_date: str = "", to_date: str = "", db: Session 
     items = baocao_nhap_xuat(from_date=from_date, to_date=to_date, db=db)
     data = [[i+1, r["ten_thuoc"], r["dvt"], r["nhap"], r["xuat"], r["ton_hien_tai"]] for i, r in enumerate(items)]
     return _make_xlsx_response(["STT", "Tên thuốc", "ĐVT", "SL Nhập", "SL Xuất", "SL Tồn hiện tại"], data, "Bao_cao_Nhap_Xuat_Thuoc.xlsx", "BaoCao")
+
+
+# ==================== TRANG & API: BÁO CÁO ====================
+@app.get("/baocao", response_class=HTMLResponse)
+def page_baocao(request: Request):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(url="/login", status_code=302)
+    return templates.TemplateResponse(request=request, name="baocao.html", context={"user": user})
+
+def _query_chuyentuyen_rows(from_date: str, to_date: str, tuyen: str, benh_vien: str, bac_si: str, don_vi: str, db: Session):
+    from sqlalchemy import or_
+    query = db.query(models.KcbDotKham).filter(
+        or_(
+            models.KcbDotKham.ct_benh_vien != "",
+            models.KcbDotKham.ct_tinh_trang != "",
+            models.KcbDotKham.ct_chan_doan != "",
+            models.KcbDotKham.ct_phuong_tien != "",
+        )
+    )
+    if from_date:
+        query = query.filter(models.KcbDotKham.ngay_kham >= from_date)
+    if to_date:
+        query = query.filter(models.KcbDotKham.ngay_kham <= to_date)
+    if tuyen == "dung":
+        query = query.filter(models.KcbDotKham.ct_dung_tuyen == True)
+    elif tuyen == "trai":
+        query = query.filter(models.KcbDotKham.ct_dung_tuyen == False)
+    if benh_vien:
+        query = query.filter(models.KcbDotKham.ct_benh_vien.ilike(f"%{benh_vien}%"))
+    if bac_si:
+        like_bs = f"%{bac_si}%"
+        query = query.filter(or_(models.KcbDotKham.ct_bac_si.ilike(like_bs), models.KcbDotKham.bac_si_ten.ilike(like_bs)))
+    if don_vi:
+        query = query.filter(models.KcbDotKham.don_vi_bn.ilike(f"%{don_vi}%"))
+    return query.order_by(models.KcbDotKham.ngay_kham.desc(), models.KcbDotKham.id.desc()).all()
+
+@app.get("/api/baocao/chuyentuyen")
+def api_baocao_chuyentuyen(
+    from_date: str = "",
+    to_date: str = "",
+    tuyen: str = "all",
+    benh_vien: str = "",
+    bac_si: str = "",
+    don_vi: str = "",
+    db: Session = Depends(get_db)
+):
+    rows = _query_chuyentuyen_rows(from_date, to_date, tuyen, benh_vien, bac_si, don_vi, db)
+    return [
+        {
+            "id": r.id,
+            "ma_kcb": r.ma_kcb or "",
+            "ngay_kham": r.ngay_kham or "",
+            "ho_ten_bn": r.ho_ten_bn or "",
+            "nam_sinh": r.nam_sinh or "",
+            "cap_bac": r.cap_bac or "",
+            "don_vi_bn": r.don_vi_bn or "",
+            "ct_chan_doan": r.ct_chan_doan or r.chan_doan or "",
+            "ct_tinh_trang": r.ct_tinh_trang or "",
+            "ct_phuong_tien": r.ct_phuong_tien or "",
+            "ct_thoi_gian": (r.ct_thoi_gian or "").replace("T", " "),
+            "ct_benh_vien": r.ct_benh_vien or "",
+            "ct_dung_tuyen": True if r.ct_dung_tuyen is None else bool(r.ct_dung_tuyen),
+            "ct_bac_si": r.ct_bac_si or r.bac_si_ten or "",
+        }
+        for r in rows
+    ]
+
+@app.get("/api/baocao/chuyentuyen/export")
+def export_baocao_chuyentuyen(
+    from_date: str = "",
+    to_date: str = "",
+    tuyen: str = "all",
+    benh_vien: str = "",
+    bac_si: str = "",
+    don_vi: str = "",
+    db: Session = Depends(get_db)
+):
+    rows = _query_chuyentuyen_rows(from_date, to_date, tuyen, benh_vien, bac_si, don_vi, db)
+    data = [
+        [
+            i + 1,
+            r.ma_kcb or "",
+            r.ngay_kham or "",
+            r.ho_ten_bn or "",
+            r.nam_sinh or "",
+            r.cap_bac or "",
+            r.don_vi_bn or "",
+            r.ct_chan_doan or r.chan_doan or "",
+            r.ct_tinh_trang or "",
+            r.ct_phuong_tien or "",
+            (r.ct_thoi_gian or "").replace("T", " "),
+            r.ct_benh_vien or "",
+            "Đúng tuyến" if (True if r.ct_dung_tuyen is None else bool(r.ct_dung_tuyen)) else "Trái tuyến",
+            r.ct_bac_si or r.bac_si_ten or "",
+        ]
+        for i, r in enumerate(rows)
+    ]
+    return _make_xlsx_response(
+        ["STT", "Mã KCB", "Ngày khám", "Họ tên BN", "Năm sinh", "Cấp bậc", "Đơn vị", "Chẩn đoán", "Tình trạng lúc đi", "Phương tiện", "Thời gian chuyển", "Bệnh viện chuyển đến", "Tuyến", "Bác sĩ khám"],
+        data,
+        "Bao_cao_Chuyen_tuyen.xlsx",
+        "ChuyenTuyen"
+    )
+
+
+# ==================== BÁO CÁO TỔNG HỢP DỊCH VỤ KỸ THUẬT ====================
+def _resolve_period(mode: str, from_date: str, to_date: str, month: int, quarter: int, year: int):
+    now = datetime.now()
+    y = year or now.year
+    if mode == "month":
+        import calendar
+        m = max(1, min(12, month or now.month))
+        last_d = calendar.monthrange(y, m)[1]
+        return f"{y:04d}-{m:02d}-01", f"{y:04d}-{m:02d}-{last_d:02d}", f"THÁNG {m:02d} NĂM {y:04d}"
+    elif mode == "quarter":
+        q = max(1, min(4, quarter or ((now.month - 1) // 3 + 1)))
+        roman = {1: "I", 2: "II", 3: "III", 4: "IV"}[q]
+        sm = (q - 1) * 3 + 1
+        em = sm + 2
+        import calendar
+        last_d = calendar.monthrange(y, em)[1]
+        return f"{y:04d}-{sm:02d}-01", f"{y:04d}-{em:02d}-{last_d:02d}", f"QUÝ {roman} NĂM {y:04d}"
+    elif mode == "year":
+        return f"{y:04d}-01-01", f"{y:04d}-12-31", f"NĂM {y:04d}"
+    else:
+        fd = (from_date or "").strip()
+        td = (to_date or "").strip()
+        if fd and td:
+            f_fmt = "/".join(reversed(fd[:10].split("-"))) if "-" in fd else fd
+            t_fmt = "/".join(reversed(td[:10].split("-"))) if "-" in td else td
+            lbl = f"TỪ NGÀY {f_fmt} ĐẾN NGÀY {t_fmt}"
+        elif fd:
+            lbl = f"TỪ NGÀY {fd}"
+        elif td:
+            lbl = f"ĐẾN NGÀY {td}"
+        else:
+            lbl = "TẤT CẢ THỜI GIAN"
+        return fd, td, lbl
+
+def _extract_province(dia_chi: str) -> str:
+    dc = (dia_chi or "").strip()
+    if not dc:
+        return ""
+    if "," in dc:
+        return dc.rsplit(",", 1)[-1].strip()
+    return dc
+
+def _build_dvkt_summary(mode: str, from_date: str, to_date: str, month: int, quarter: int, year: int, bac_si: str, db: Session):
+    fd, td, period_label = _resolve_period(mode, from_date, to_date, month, quarter, year)
+    q = db.query(models.KcbDotKham)
+    if fd:
+        q = q.filter(models.KcbDotKham.ngay_kham >= fd)
+    if td:
+        q = q.filter(models.KcbDotKham.ngay_kham <= td)
+    if bac_si and bac_si.strip():
+        q = q.filter(models.KcbDotKham.bac_si_ten.ilike(f"%{bac_si.strip()}%"))
+
+    # Tổng hợp theo (ten_dvkt, don_gia)
+    summary = {}
+    total_qty = 0.0
+    grand_total = 0.0
+    for dk in q.all():
+        for d in dk.dvkt_ct:
+            ten = (d.ten_dvkt or "").strip()
+            if not ten:
+                continue
+            dg = float(d.don_gia or 0)
+            sl = float(d.so_luong or 0)
+            tt = float(d.thanh_tien if d.thanh_tien is not None else sl * dg)
+            key = (ten, dg)
+            if key not in summary:
+                summary[key] = {"sl": 0.0, "tt": 0.0}
+            summary[key]["sl"] += sl
+            summary[key]["tt"] += tt
+            total_qty += sl
+            grand_total += tt
+
+    rows = []
+    for idx, ((ten, dg), info) in enumerate(sorted(summary.items(), key=lambda x: (x[0][0], x[0][1])), start=1):
+        rows.append({
+            "stt": idx,
+            "ten_dvkt": ten,
+            "don_gia": dg,
+            "sl": info["sl"],
+            "tt": info["tt"],
+        })
+
+    return {
+        "period_label": period_label,
+        "from_date": fd,
+        "to_date": td,
+        "rows": rows,
+        "total_qty": total_qty,
+        "grand_total": grand_total,
+        "grand_total_words": number_to_vnd_words(grand_total),
+    }
+
+@app.get("/api/baocao/dvkt")
+def api_baocao_dvkt(
+    mode: str = "range",
+    from_date: str = "",
+    to_date: str = "",
+    month: int = 0,
+    quarter: int = 0,
+    year: int = 0,
+    bac_si: str = "",
+    db: Session = Depends(get_db)
+):
+    return _build_dvkt_summary(mode, from_date, to_date, month, quarter, year, bac_si, db)
+
+@app.get("/api/baocao/dvkt/export")
+def export_baocao_dvkt(
+    mode: str = "range",
+    from_date: str = "",
+    to_date: str = "",
+    month: int = 0,
+    quarter: int = 0,
+    year: int = 0,
+    bac_si: str = "",
+    db: Session = Depends(get_db)
+):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, Alignment
+    res = _build_dvkt_summary(mode, from_date, to_date, month, quarter, year, bac_si, db)
+    cfg = db.query(models.DonViConfig).first()
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "TongHopDVKT"
+
+    total_cols = 6
+    ws.cell(1, 1, (cfg.ten_don_vi_ql if cfg and cfg.ten_don_vi_ql else "").upper())
+    ws.cell(2, 1, (cfg.ten_don_vi if cfg and cfg.ten_don_vi else "").upper()).font = Font(bold=True)
+    ws.merge_cells(start_row=3, start_column=1, end_row=3, end_column=total_cols)
+    t_cell = ws.cell(3, 1, f"BẢNG KÊ TỔNG HỢP TIỀN DỊCH VỤ KỸ THUẬT {res['period_label']}")
+    t_cell.font = Font(bold=True, size=13)
+    t_cell.alignment = Alignment(horizontal="center")
+
+    ws.merge_cells(start_row=5, start_column=1, end_row=6, end_column=1)
+    ws.cell(5, 1, "STT").font = Font(bold=True)
+    ws.merge_cells(start_row=5, start_column=2, end_row=6, end_column=2)
+    ws.cell(5, 2, "Tên dịch vụ kỹ thuật").font = Font(bold=True)
+    ws.merge_cells(start_row=5, start_column=3, end_row=6, end_column=3)
+    ws.cell(5, 3, "Đơn giá dịch vụ kỹ thuật").font = Font(bold=True)
+    ws.merge_cells(start_row=5, start_column=4, end_row=5, end_column=5)
+    ws.cell(5, 4, "Tổng").font = Font(bold=True)
+    ws.cell(5, 4).alignment = Alignment(horizontal="center")
+    ws.cell(6, 4, "Số lượng DVKT").font = Font(bold=True)
+    ws.cell(6, 5, "Thành tiền").font = Font(bold=True)
+    ws.merge_cells(start_row=5, start_column=6, end_row=6, end_column=6)
+    ws.cell(5, 6, "Ghi chú").font = Font(bold=True)
+
+    r_idx = 7
+    for row in res["rows"]:
+        ws.cell(r_idx, 1, row["stt"])
+        ws.cell(r_idx, 2, row["ten_dvkt"])
+        ws.cell(r_idx, 3, row["don_gia"])
+        ws.cell(r_idx, 4, row["sl"] if row["sl"] else "")
+        ws.cell(r_idx, 5, row["tt"] if row["tt"] else "")
+        r_idx += 1
+
+    ws.merge_cells(start_row=r_idx, start_column=1, end_row=r_idx, end_column=3)
+    ws.cell(r_idx, 1, "Tổng cộng:").font = Font(bold=True)
+    ws.cell(r_idx, 4, res["total_qty"]).font = Font(bold=True)
+    ws.cell(r_idx, 5, res["grand_total"]).font = Font(bold=True)
+    r_idx += 1
+
+    ws.merge_cells(start_row=r_idx, start_column=1, end_row=r_idx, end_column=total_cols)
+    ws.cell(r_idx, 1, f"Bằng chữ: {res['grand_total_words']}").font = Font(italic=True, bold=True)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=Bang_ke_tong_hop_DVKT.xlsx"}
+    )
+
+@app.get("/baocao/dvkt/print", response_class=HTMLResponse)
+def print_baocao_dvkt(
+    request: Request,
+    mode: str = "range",
+    from_date: str = "",
+    to_date: str = "",
+    month: int = 0,
+    quarter: int = 0,
+    year: int = 0,
+    bac_si: str = "",
+    db: Session = Depends(get_db)
+):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(url="/login", status_code=302)
+    res = _build_dvkt_summary(mode, from_date, to_date, month, quarter, year, bac_si, db)
+    cfg = db.query(models.DonViConfig).first()
+    now = datetime.now()
+    province = _extract_province(cfg.dia_chi if cfg else "")
+    return templates.TemplateResponse(
+        request=request,
+        name="print_baocao_dvkt.html",
+        context={
+            "res": res,
+            "cfg": cfg,
+            "user": user,
+            "province": province,
+            "ngay_str": now.strftime("%d"),
+            "thang_str": now.strftime("%m"),
+            "nam_str": now.strftime("%Y"),
+        }
+    )
+
+
+# ==================== BÁO CÁO THỐNG KÊ KHÁM BỆNH, CẤP THUỐC HÀNG NGÀY ====================
+def _build_kcb_thuoc_report(from_date: str, to_date: str, q: str, db: Session):
+    query = db.query(models.KcbDotKham)
+    if from_date:
+        query = query.filter(models.KcbDotKham.ngay_kham >= from_date)
+    if to_date:
+        query = query.filter(models.KcbDotKham.ngay_kham <= to_date)
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        query = query.filter(models.KcbDotKham.ho_ten_bn.ilike(like))
+    records = query.order_by(models.KcbDotKham.ngay_kham.asc(), models.KcbDotKham.id.asc()).all()
+
+    now_year = datetime.now().year
+    grouped = {}
+    order_dates = []
+    stt = 0
+    for r in records:
+        stt += 1
+        dkey = (r.ngay_kham or "").strip() or "Khác"
+        if dkey not in grouped:
+            grouped[dkey] = []
+            order_dates.append(dkey)
+        # Tính tuổi nếu năm sinh có 4 chữ số
+        tuoi = ""
+        m_y = re.search(r"(\d{4})", r.nam_sinh or "")
+        if m_y:
+            try:
+                y = int(m_y.group(1))
+                if 1900 <= y <= now_year:
+                    tuoi = str(now_year - y)
+            except Exception:
+                pass
+        # Ghép triệu chứng & chẩn đoán
+        parts = []
+        if r.trieu_chung and r.trieu_chung.strip():
+            parts.append("Triệu chứng: " + r.trieu_chung.strip())
+        icd_parts = []
+        if r.ma_icd and r.ma_icd.strip():
+            icd_parts.append(r.ma_icd.strip())
+        if r.ten_icd and r.ten_icd.strip():
+            icd_parts.append(r.ten_icd.strip())
+        cd_text = " - ".join(icd_parts)
+        if r.chan_doan and r.chan_doan.strip():
+            cd_text = f"{cd_text} ({r.chan_doan.strip()})" if cd_text else r.chan_doan.strip()
+        if cd_text:
+            parts.append("Chẩn đoán: " + cd_text)
+        thuoc_list = [
+            {
+                "ten_thuoc": t.ten_thuoc or "",
+                "cach_dung": t.cach_dung or "",
+                "dvt": t.dvt or "",
+                "so_luong": float(t.so_luong or 0),
+            }
+            for t in r.thuoc_ct
+        ]
+        grouped[dkey].append({
+            "stt": stt,
+            "ma_kcb": r.ma_kcb or "",
+            "ho_ten_bn": r.ho_ten_bn or "",
+            "tuoi": tuoi,
+            "cap_bac": r.cap_bac or "",
+            "chuc_vu": r.chuc_vu or "",
+            "don_vi_bn": r.don_vi_bn or "",
+            "trieu_chung_cd": "\n".join(parts),
+            "lan_kham": 1,
+            "thuoc": thuoc_list,
+        })
+
+    groups = []
+    for dk in order_dates:
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", dk):
+            p = dk.split("-")
+            label = f"Ngày {p[2]}/{p[1]}/{p[0]}"
+        else:
+            label = dk
+        groups.append({"ngay": dk, "label": label, "items": grouped[dk]})
+
+    return {"groups": groups, "total_patients": stt, "from_date": from_date, "to_date": to_date}
+
+@app.get("/api/baocao/kcb-thuoc")
+def api_baocao_kcb_thuoc(from_date: str = "", to_date: str = "", q: str = "", db: Session = Depends(get_db)):
+    return _build_kcb_thuoc_report(from_date, to_date, q, db)
+
+@app.get("/api/baocao/kcb-thuoc/export")
+def export_baocao_kcb_thuoc(from_date: str = "", to_date: str = "", q: str = "", db: Session = Depends(get_db)):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, Alignment
+    res = _build_kcb_thuoc_report(from_date, to_date, q, db)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "ThongKeKCB"
+    ws.merge_cells("A1:I1")
+    t = ws.cell(1, 1, "THỐNG KÊ KHÁM BỆNH, CẤP THUỐC HÀNG NGÀY")
+    t.font = Font(bold=True, size=14)
+    t.alignment = Alignment(horizontal="center")
+
+    headers = ["STT", "Họ tên / Tuổi / Cấp bậc - Chức vụ / Đơn vị", "Triệu chứng và chẩn đoán", "Lần khám", "Tên thuốc và phương pháp điều trị", "ĐVT", "SL", "Ký nhận", "Kết quả"]
+    for c_idx, h in enumerate(headers, start=1):
+        cell = ws.cell(3, c_idx, h)
+        cell.font = Font(bold=True)
+        cell.alignment = Alignment(horizontal="center", wrap_text=True)
+
+    r_idx = 4
+    for g in res["groups"]:
+        ws.merge_cells(start_row=r_idx, start_column=1, end_row=r_idx, end_column=9)
+        gc = ws.cell(r_idx, 1, g["label"])
+        gc.font = Font(bold=True)
+        r_idx += 1
+        for it in g["items"]:
+            info = f"{it['ho_ten_bn']} ({it['tuoi']}t)" if it["tuoi"] else it["ho_ten_bn"]
+            sub = " - ".join([x for x in [it["cap_bac"], it["chuc_vu"], it["don_vi_bn"]] if x])
+            if sub:
+                info += f"\n{sub}"
+            thuoc_text = "\n".join(
+                [f"- {t['ten_thuoc']}" + (f" ({t['cach_dung']})" if t["cach_dung"] else "") for t in it["thuoc"]]
+            )
+            dvt_text = "\n".join([t["dvt"] for t in it["thuoc"]])
+            sl_text = "\n".join([str(int(t["so_luong"])) if t["so_luong"] == int(t["so_luong"]) else str(t["so_luong"]) for t in it["thuoc"]])
+            ws.cell(r_idx, 1, it["stt"])
+            ws.cell(r_idx, 2, info)
+            ws.cell(r_idx, 3, it["trieu_chung_cd"])
+            ws.cell(r_idx, 4, it["lan_kham"])
+            ws.cell(r_idx, 5, thuoc_text)
+            ws.cell(r_idx, 6, dvt_text)
+            ws.cell(r_idx, 7, sl_text)
+            r_idx += 1
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=Thong_ke_kham_benh_cap_thuoc.xlsx"}
+    )
+
+@app.get("/baocao/kcb-thuoc/print", response_class=HTMLResponse)
+def print_baocao_kcb_thuoc(request: Request, from_date: str = "", to_date: str = "", q: str = "", db: Session = Depends(get_db)):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(url="/login", status_code=302)
+    res = _build_kcb_thuoc_report(from_date, to_date, q, db)
+    cfg = db.query(models.DonViConfig).first()
+    now = datetime.now()
+    province = _extract_province(cfg.dia_chi if cfg else "")
+    return templates.TemplateResponse(
+        request=request,
+        name="print_baocao_kcb_thuoc.html",
+        context={
+            "res": res,
+            "cfg": cfg,
+            "user": user,
+            "province": province,
+            "ngay_str": now.strftime("%d"),
+            "thang_str": now.strftime("%m"),
+            "nam_str": now.strftime("%Y"),
+        }
+    )

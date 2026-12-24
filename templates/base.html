@@ -28,6 +28,48 @@
     .tab-btn.active { background: #0369a1; color: #fff; border-color: #0369a1; }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
+    #qy-toast-container {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+      pointer-events: none;
+    }
+    .qy-toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 13px;
+      line-height: 1.4;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      transform: translateX(24px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .qy-toast.show { opacity: 1; transform: translateX(0); }
+    .qy-toast-success { background: #16a34a; border-left: 4px solid #14532d; }
+    .qy-toast-error { background: #dc2626; border-left: 4px solid #7f1d1d; }
+    .qy-toast-warning { background: #d97706; border-left: 4px solid #78350f; }
+    .qy-toast-info { background: #0284c7; border-left: 4px solid #0c4a6e; }
+    .qy-toast-close {
+      background: transparent;
+      border: none;
+      color: rgba(255,255,255,0.85);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 2px;
+      margin-left: auto;
+    }
+    .qy-toast-close:hover { color: #fff; }
   </style>
   {% block head %}{% endblock %}
 </head>
@@ -36,10 +78,10 @@
     <div><img src="/static/logo.svg" alt="QY Hải Quân" style="height:34px; width:34px; vertical-align:middle; margin-right:8px; border-radius:50%;"><strong>CHĂM SÓC SỨC KHỎE BỘ ĐỘI</strong> <span style="font-size:12px;opacity:.85;">| QYHaiquan</span></div>
     <nav>
       <a href="/">Trang chủ</a>
-      <a href="/kcb">Đăng ký KCB</a>
-      <a href="/canbo">Cán bộ, NV</a>
-      <a href="/nhapkho" target="_blank">Nhập kho</a>
-      <a href="/khothuoc">Kho thuốc</a>
+      <a href="/kcb">KCB</a>
+      <a href="/khothuoc">QL Kho</a>
+      <a href="/baocao">Báo cáo</a>
+      <a href="/canbo">Cán bộ, nhân viên</a>
       <a href="/danhmuc">Quản lý danh mục</a>
       <a href="/cauhinh">Cấu hình hệ thống</a>
       <a href="/logout" style="color:#fecaca;">Đăng xuất</a>
@@ -48,5 +90,45 @@
   <div class="container">
     {% block content %}{% endblock %}
   </div>
+  <div id="qy-toast-container"></div>
+  <script>
+  function _detectToastType(msg) {
+    const m = String(msg || '').toLowerCase();
+    if (/(lỗi|không thể|thất bại|tồn tại|sai|hết hạn|invalid|error)/.test(m)) return 'error';
+    if (/(vui lòng|bị khóa|đang bị khóa|đã chuyển tuyến|chưa lưu|chỉ quản trị|chọn 1|không được để trống)/.test(m)) return 'warning';
+    if (/(đã lưu|thành công|đã cập nhật|đã hủy|đã chuyển về|đã xóa|đã reset)/.test(m)) return 'success';
+    return 'info';
+  }
+  function showToast(message, type, duration = 3400) {
+    const container = document.getElementById('qy-toast-container');
+    if (!container) return;
+    const t = type || _detectToastType(message);
+    const icons = { success: '✔', error: '✖', warning: '⚠', info: 'ℹ' };
+    const el = document.createElement('div');
+    el.className = `qy-toast qy-toast-${t}`;
+    const iconSpan = document.createElement('span');
+    iconSpan.style.fontWeight = 'bold';
+    iconSpan.textContent = icons[t] || 'ℹ';
+    const msgSpan = document.createElement('span');
+    msgSpan.style.flex = '1';
+    msgSpan.textContent = String(message ?? '');
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'qy-toast-close';
+    closeBtn.textContent = '×';
+    const removeEl = () => {
+      el.classList.remove('show');
+      setTimeout(() => el.remove(), 220);
+    };
+    closeBtn.onclick = removeEl;
+    el.appendChild(iconSpan);
+    el.appendChild(msgSpan);
+    el.appendChild(closeBtn);
+    container.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+    if (duration > 0) setTimeout(removeEl, duration);
+  }
+  window.alert = function(msg) { showToast(msg); };
+  </script>
 </body>
 </html>

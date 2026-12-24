@@ -1,15 +1,105 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="card">
-  <h3 style="margin-top:0; color:#0c4a6e;">KHO THUỐC & BÁO CÁO NHẬP - XUẤT</h3>
+  <h3 style="margin-top:0; color:#0c4a6e;">QUẢN LÝ KHO (QL KHO)</h3>
   <div class="tabs">
-    <button class="tab-btn active" onclick="openTab('tab_ton', this)">Tồn kho & Hạn sử dụng</button>
-    <button class="tab-btn" onclick="openTab('tab_bc', this)">Báo cáo Nhập - Xuất</button>
+    <button id="btn_tab_nhap" class="tab-btn" onclick="openTab('tab_nhap', this)">Nhập kho</button>
+    <button id="btn_tab_ton" class="tab-btn active" onclick="openTab('tab_ton', this)">Tồn kho</button>
+    <button id="btn_tab_bc" class="tab-btn" onclick="openTab('tab_bc', this)">Báo cáo Nhập - Xuất</button>
+  </div>
+
+  <!-- TAB NHẬP KHO (BÊN TRÁI) -->
+  <div id="tab_nhap" class="tab-pane">
+    <div style="border:2px solid #0369a1; border-radius:4px; overflow:hidden; margin-bottom:16px;">
+      <div style="background:#0369a1; color:#fff; text-align:center; padding:8px; font-weight:bold; font-size:16px; letter-spacing:1px;">
+        PHIẾU NHẬP KHO
+      </div>
+      <div style="padding:12px; background:#e2e8f0;">
+        <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; font-size:12px;">
+          <div><label>KHO NHẬP</label><select id="nk_kho" style="width:100%;"></select></div>
+          <div><label>LOẠI NHẬP</label>
+            <select id="nk_loai" style="width:100%;">
+              <option value="Nhập kho">Nhập kho</option>
+              <option value="Nhập hoàn trả">Nhập hoàn trả</option>
+              <option value="Nhập viện trợ">Nhập viện trợ</option>
+            </select>
+          </div>
+          <div><label>SỐ CT</label><input id="nk_soct" style="width:100%;"></div>
+          <div><label>NGÀY THÁNG / GIỜ</label>
+            <div style="display:flex; gap:4px;">
+              <input id="nk_ngay" type="date" style="width:65%;">
+              <input id="nk_gio" type="time" style="width:35%;">
+            </div>
+          </div>
+
+          <div><label>NGƯỜI NHẬP HÀNG</label><input id="nk_nguoinhap" style="width:100%;"></div>
+          <div><label>Đ/CHỈ NHẬP</label><input id="nk_dcnhap" style="width:100%;"></div>
+          <div><label><input type="checkbox" id="nk_theohd"> THEO HÓA ĐƠN SỐ</label><input id="nk_sohd" style="width:100%;"></div>
+          <div><label>NGÀY HÓA ĐƠN</label><input id="nk_ngayhd" type="date" style="width:100%;"></div>
+
+          <div><label>CỦA NHÀ CUNG CẤP/ĐƠN VỊ</label><input id="nk_ncc" style="width:100%;"></div>
+          <div><label>Đ.C NHÀ CC</label><input id="nk_dcncc" style="width:100%;"></div>
+          <div><label>GHI CHÚ (LÝ DO)</label><input id="nk_ghichu" style="width:100%;"></div>
+          <div><label>HỌ TÊN NGƯỜI NHẬN</label><input id="nk_nguoinhan" style="width:100%;"></div>
+
+          <div><label>NGƯỜI LẬP PHIẾU</label><input id="nk_nguoilap" style="width:100%;"></div>
+          <div><label>T.T ĐƠN VỊ</label><input id="nk_ttdv" style="width:100%;"></div>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto; padding:8px;">
+        <table style="margin-top:0;">
+          <thead>
+            <tr>
+              <th style="width:36px;">STT</th>
+              <th style="width:45px;">Xóa</th>
+              <th style="width:95px;">LOẠI</th>
+              <th style="min-width:210px;">TÊN THUỐC/VẬT TƯ/TRANG BỊ</th>
+              <th>HOẠT CHẤT</th>
+              <th>CÁCH DÙNG</th>
+              <th style="width:65px;">ĐVT</th>
+              <th style="width:70px;">SL</th>
+              <th style="width:100px;">Đ.GIÁ SAU THUẾ</th>
+              <th style="width:110px;">THÀNH TIỀN</th>
+              <th>NƯỚC SX</th>
+              <th>LÔ SX</th>
+              <th style="width:125px;">HẠN SD</th>
+            </tr>
+          </thead>
+          <tbody id="nk_rows"></tbody>
+          <tfoot>
+            <tr style="font-weight:bold; background:#f1f5f9;">
+              <td colspan="9" style="text-align:right;">Tổng TT:</td>
+              <td id="nk_tong" style="text-align:right; color:#b91c1c;">0</td>
+              <td colspan="3"><button type="button" class="btn" onclick="addNkRow()">+ Thêm dòng</button></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div style="padding:12px; background:#e2e8f0; display:flex; justify-content:center; flex-wrap:wrap; gap:8px;">
+        <button type="button" class="btn btn-success" onclick="savePhieu()">💾 Lưu phiếu</button>
+        <button type="button" class="btn btn-secondary" onclick="window.print()">🖨 In</button>
+        <button type="button" class="btn btn-secondary" onclick="resetNkForm()">Mới</button>
+        <button type="button" class="btn btn-secondary" onclick="showDsPhieu()">DS phiếu nhập</button>
+      </div>
+    </div>
+
+    <div id="ds_phieu_card" style="display:none; margin-top:12px;">
+      <h4 style="margin:0 0 6px 0; color:#0c4a6e;">Danh sách phiếu nhập kho đã lưu</h4>
+      <table>
+        <thead><tr><th>ID</th><th>Số CT</th><th>Ngày tháng</th><th>Kho nhập</th><th>Nhà CC</th><th>Tổng tiền</th><th>Ghi chú</th></tr></thead>
+        <tbody id="ds_phieu_tbody"></tbody>
+      </table>
+    </div>
   </div>
 
   <!-- TAB TỒN KHO -->
   <div id="tab_ton" class="tab-pane active">
     <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
+      <select id="f_loai" onchange="loadKhoThuoc()">
+        <option value="all">Loại: Tất cả</option>
+      </select>
       <select id="f_exp" onchange="loadKhoThuoc()">
         <option value="all">Hạn sử dụng: Tất cả</option>
         <option value="7">Hạn sử dụng &lt; 1 tuần</option>
@@ -18,11 +108,25 @@
       </select>
       <input id="f_q" placeholder="Tìm tên thuốc / hoạt chất..." style="width:240px;" oninput="loadKhoThuoc()">
       <button class="btn" onclick="loadKhoThuoc()">🔍 Lọc</button>
+      <span style="font-size:12.5px; color:#475569;">(Có thể sửa trực tiếp trên dòng rồi nhấn <b>Lưu</b>)</span>
     </div>
     <div style="overflow-x:auto;">
       <table>
         <thead>
-          <tr><th>STT</th><th>Tên thuốc</th><th>Hoạt chất</th><th>ĐVT</th><th>Cách dùng</th><th>Ngày nhập</th><th>SL tồn</th><th>Đơn giá</th><th>Thành tiền</th><th>Hạn sử dụng</th></tr>
+          <tr>
+            <th style="width:40px;">STT</th>
+            <th style="width:95px;">Loại</th>
+            <th style="min-width:160px;">Tên thuốc / Vật tư</th>
+            <th style="min-width:130px;">Hoạt chất</th>
+            <th style="width:75px;">ĐVT</th>
+            <th style="min-width:150px;">Cách dùng</th>
+            <th style="width:125px;">Ngày nhập</th>
+            <th style="width:85px;">SL tồn</th>
+            <th style="width:105px;">Đơn giá</th>
+            <th style="width:110px;">Thành tiền</th>
+            <th style="width:125px;">Hạn sử dụng</th>
+            <th style="width:120px;">Thao tác</th>
+          </tr>
         </thead>
         <tbody id="kt_tbody"></tbody>
       </table>
@@ -45,7 +149,15 @@
   </div>
 </div>
 
+<datalist id="loai_dl">
+  <option value="Thuốc">
+  <option value="Vật tư">
+  <option value="Trang bị">
+</datalist>
+
 <script>
+let loaiOptions = ['Thuốc', 'Vật tư', 'Trang bị'];
+
 function openTab(id, btn) {
   document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
@@ -53,23 +165,113 @@ function openTab(id, btn) {
   btn.classList.add('active');
 }
 
+function escAttr(v) {
+  return String(v ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+async function loadLoaiOptions() {
+  try {
+    const list = await fetch('/api/khothuoc/loai').then(r=>r.json());
+    if (Array.isArray(list) && list.length) {
+      loaiOptions = list;
+    }
+  } catch (e) {}
+  const sel = document.getElementById('f_loai');
+  const prev = sel.value || 'all';
+  sel.innerHTML = '<option value="all">Loại: Tất cả</option>' +
+    loaiOptions.map(x => `<option value="${escAttr(x)}">Loại: ${escAttr(x)}</option>`).join('');
+  sel.value = Array.from(sel.options).some(o => o.value === prev) ? prev : 'all';
+
+  document.getElementById('loai_dl').innerHTML = loaiOptions.map(x => `<option value="${escAttr(x)}">`).join('');
+}
+
+function recalcRow(input) {
+  const tr = input.closest('tr');
+  const sl = parseFloat(tr.querySelector('.kt-sl').value) || 0;
+  const dg = parseFloat(tr.querySelector('.kt-dg').value) || 0;
+  tr.querySelector('.kt-tt').innerText = (sl * dg).toLocaleString('vi-VN');
+}
+
 async function loadKhoThuoc() {
   const exp = document.getElementById('f_exp').value;
+  const loai = document.getElementById('f_loai').value;
   const q = document.getElementById('f_q').value;
-  const rows = await fetch(`/api/khothuoc?exp=${exp}&q=${encodeURIComponent(q)}`).then(r=>r.json());
+  const rows = await fetch(`/api/khothuoc?exp=${exp}&loai=${encodeURIComponent(loai)}&q=${encodeURIComponent(q)}`).then(r=>r.json());
   document.getElementById('kt_tbody').innerHTML = rows.map((r, i) => {
     let style = '';
     if (r.days_left !== null && r.days_left <= 7) style = 'background:#fee2e2;';
     else if (r.days_left !== null && r.days_left <= 30) style = 'background:#fef3c7;';
-    return `<tr style="${style}">
+    return `<tr style="${style}" data-id="${r.id}">
       <td style="text-align:center;">${i+1}</td>
-      <td>${r.ten_thuoc}</td><td>${r.hoat_chat}</td><td>${r.dvt}</td><td>${r.cach_dung}</td>
-      <td>${r.ngay_nhap}</td><td style="text-align:right;">${r.ton_kho}</td>
-      <td style="text-align:right;">${Number(r.don_gia).toLocaleString()}</td>
-      <td style="text-align:right;">${Number(r.thanh_tien).toLocaleString()}</td>
-      <td>${r.han_sd}</td>
+      <td><input class="kt-loai" list="loai_dl" style="width:100%;" value="${escAttr(r.loai || 'Thuốc')}"></td>
+      <td><input class="kt-ten" style="width:100%;" value="${escAttr(r.ten_thuoc)}"></td>
+      <td><input class="kt-hc" style="width:100%;" value="${escAttr(r.hoat_chat)}"></td>
+      <td><input class="kt-dvt" style="width:100%;" value="${escAttr(r.dvt)}"></td>
+      <td><input class="kt-cd" style="width:100%;" value="${escAttr(r.cach_dung)}"></td>
+      <td><input class="kt-nn" type="date" style="width:100%;" value="${escAttr((r.ngay_nhap||'').slice(0,10))}"></td>
+      <td><input class="kt-sl" type="number" step="any" style="width:100%; text-align:right;" value="${escAttr(r.ton_kho)}" oninput="recalcRow(this)"></td>
+      <td><input class="kt-dg" type="number" step="any" style="width:100%; text-align:right;" value="${escAttr(r.don_gia)}" oninput="recalcRow(this)"></td>
+      <td class="kt-tt" style="text-align:right;">${Number(r.thanh_tien).toLocaleString('vi-VN')}</td>
+      <td><input class="kt-hsd" type="date" style="width:100%;" value="${escAttr((r.han_sd||'').slice(0,10))}"></td>
+      <td style="text-align:center; white-space:nowrap;">
+        <button class="btn btn-success" style="padding:4px 8px;" onclick="saveThuocRow(this)">Lưu</button>
+        <button class="btn btn-danger" style="padding:4px 8px;" onclick="deleteThuocRow(this)">Xóa</button>
+      </td>
     </tr>`;
   }).join('');
+}
+
+async function saveThuocRow(btn) {
+  const tr = btn.closest('tr');
+  const id = tr.getAttribute('data-id');
+  const payload = {
+    loai: tr.querySelector('.kt-loai').value.trim() || 'Thuốc',
+    ten_thuoc: tr.querySelector('.kt-ten').value.trim(),
+    hoat_chat: tr.querySelector('.kt-hc').value.trim(),
+    dvt: tr.querySelector('.kt-dvt').value.trim(),
+    cach_dung: tr.querySelector('.kt-cd').value.trim(),
+    ngay_nhap: tr.querySelector('.kt-nn').value,
+    ton_kho: parseFloat(tr.querySelector('.kt-sl').value) || 0,
+    don_gia: parseFloat(tr.querySelector('.kt-dg').value) || 0,
+    han_sd: tr.querySelector('.kt-hsd').value
+  };
+  if (!payload.ten_thuoc) { alert('Tên thuốc/vật tư không được để trống!'); return; }
+  btn.disabled = true;
+  const res = await fetch(`/api/khothuoc/${id}`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  btn.disabled = false;
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    alert(err.detail || 'Lỗi khi lưu thông tin!');
+    return;
+  }
+  const data = await res.json();
+  tr.querySelector('.kt-tt').innerText = Number(data.thanh_tien || 0).toLocaleString('vi-VN');
+  const oldText = btn.innerText;
+  btn.innerText = 'Đã lưu';
+  setTimeout(() => { btn.innerText = oldText; }, 1200);
+  await loadLoaiOptions();
+  loadBaoCao();
+}
+
+async function deleteThuocRow(btn) {
+  const tr = btn.closest('tr');
+  const id = tr.getAttribute('data-id');
+  const ten = tr.querySelector('.kt-ten').value.trim();
+  if (!confirm(`Xóa "${ten || 'dòng này'}" khỏi kho?`)) return;
+  const res = await fetch(`/api/khothuoc/${id}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    alert(err.detail || 'Lỗi khi xóa!');
+    return;
+  }
+  alert('Đã xóa khỏi kho!');
+  await loadLoaiOptions();
+  loadKhoThuoc();
+  loadBaoCao();
 }
 
 async function loadBaoCao() {
@@ -92,10 +294,137 @@ function exportBaoCao() {
   window.location = `/api/khothuoc/baocao/export?from_date=${f}&to_date=${t}`;
 }
 
-const today = new Date().toISOString().slice(0,10);
+// ===== NHẬP KHO =====
+async function loadKhos() {
+  const khos = await fetch('/api/dm/kho').then(r => r.json());
+  document.getElementById('nk_kho').innerHTML = khos.map(k => `<option value="${escAttr(k.ten_kho)}">${escAttr(k.ten_kho)}</option>`).join('');
+}
+
+function addNkRow() {
+  const tbody = document.getElementById('nk_rows');
+  const idx = tbody.children.length + 1;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td style="text-align:center;">${idx}</td>
+    <td><button type="button" class="btn btn-danger" style="padding:2px 6px;" onclick="this.closest('tr').remove(); calcNkTotal();">Xóa</button></td>
+    <td><select class="r_loai" style="width:100%;"><option>Thuốc</option><option>Vật tư</option><option>Trang bị</option></select></td>
+    <td><input class="r_ten" style="width:100%; background:#fef9c3;" placeholder="Nhập tên thuốc/vật tư..."></td>
+    <td><input class="r_hc" style="width:100%;"></td>
+    <td><input class="r_cd" style="width:100%;"></td>
+    <td><input class="r_dvt" style="width:100%;" value="Viên"></td>
+    <td><input class="r_sl" type="number" step="any" style="width:100%;" value="0" oninput="calcNkTotal()"></td>
+    <td><input class="r_dg" type="number" step="any" style="width:100%;" value="0" oninput="calcNkTotal()"></td>
+    <td class="r_tt" style="text-align:right;">0</td>
+    <td><input class="r_nuoc" style="width:100%;"></td>
+    <td><input class="r_lo" style="width:100%;"></td>
+    <td><input class="r_hsd" type="date" style="width:100%;"></td>
+  `;
+  tbody.appendChild(tr);
+}
+
+function calcNkTotal() {
+  let sum = 0;
+  document.querySelectorAll('#nk_rows tr').forEach((tr, i) => {
+    tr.children[0].innerText = i + 1;
+    const sl = parseFloat(tr.querySelector('.r_sl').value || 0);
+    const dg = parseFloat(tr.querySelector('.r_dg').value || 0);
+    const tt = sl * dg;
+    tr.querySelector('.r_tt').innerText = tt.toLocaleString('vi-VN');
+    sum += tt;
+  });
+  document.getElementById('nk_tong').innerText = sum.toLocaleString('vi-VN');
+}
+
+function resetNkForm() {
+  ['nk_soct','nk_nguoinhap','nk_dcnhap','nk_sohd','nk_ngayhd','nk_ncc','nk_dcncc','nk_ghichu','nk_nguoinhan','nk_nguoilap','nk_ttdv'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('nk_theohd').checked = false;
+  const now = new Date();
+  document.getElementById('nk_ngay').value = now.toISOString().slice(0,10);
+  document.getElementById('nk_gio').value = now.toTimeString().slice(0,5);
+  document.getElementById('nk_rows').innerHTML = '';
+  addNkRow();
+  addNkRow();
+  calcNkTotal();
+}
+
+async function savePhieu() {
+  const items = [];
+  document.querySelectorAll('#nk_rows tr').forEach(tr => {
+    const ten = tr.querySelector('.r_ten').value.trim();
+    if (!ten) return;
+    items.push({
+      loai: tr.querySelector('.r_loai').value,
+      ten_hang: ten,
+      hoat_chat: tr.querySelector('.r_hc').value,
+      cach_dung: tr.querySelector('.r_cd').value,
+      dvt: tr.querySelector('.r_dvt').value,
+      so_luong: tr.querySelector('.r_sl').value,
+      don_gia_sau_thue: tr.querySelector('.r_dg').value,
+      nuoc_sx: tr.querySelector('.r_nuoc').value,
+      lo_sx: tr.querySelector('.r_lo').value,
+      han_sd: tr.querySelector('.r_hsd').value
+    });
+  });
+  if (!items.length) { alert('Vui lòng nhập ít nhất 1 dòng hàng hóa!'); return; }
+  const res = await fetch('/api/nhapkho', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      kho_nhap_ten: document.getElementById('nk_kho').value,
+      loai_nhap: document.getElementById('nk_loai').value,
+      so_ct: document.getElementById('nk_soct').value,
+      theo_hoa_don: document.getElementById('nk_theohd').checked,
+      so_hoa_don: document.getElementById('nk_sohd').value,
+      ngay_thang: document.getElementById('nk_ngay').value,
+      gio_phut: document.getElementById('nk_gio').value,
+      ngay_hoa_don: document.getElementById('nk_ngayhd').value,
+      nguoi_nhap_hang: document.getElementById('nk_nguoinhap').value,
+      dia_chi_nhap: document.getElementById('nk_dcnhap').value,
+      nha_cung_cap: document.getElementById('nk_ncc').value,
+      dia_chi_ncc: document.getElementById('nk_dcncc').value,
+      nguoi_lap_phieu: document.getElementById('nk_nguoilap').value,
+      tt_don_vi: document.getElementById('nk_ttdv').value,
+      ghi_chu: document.getElementById('nk_ghichu').value,
+      nguoi_nhan: document.getElementById('nk_nguoinhan').value,
+      items
+    })
+  });
+  if (!res.ok) { alert('Lỗi khi lưu phiếu nhập kho!'); return; }
+  alert('Đã lưu phiếu nhập kho và cập nhật tồn kho!');
+  await loadLoaiOptions();
+  loadKhoThuoc();
+  loadBaoCao();
+  showDsPhieu();
+}
+
+async function showDsPhieu() {
+  document.getElementById('ds_phieu_card').style.display = 'block';
+  const rows = await fetch('/api/nhapkho').then(r => r.json());
+  document.getElementById('ds_phieu_tbody').innerHTML = rows.map(r => `
+    <tr><td>${r.id}</td><td>${r.so_ct}</td><td>${r.ngay_thang}</td><td>${r.kho_nhap_ten}</td><td>${r.nha_cung_cap}</td><td style="text-align:right;">${Number(r.tong_tt).toLocaleString('vi-VN')}</td><td>${r.ghi_chu}</td></tr>
+  `).join('');
+}
+
+// Init
+const now = new Date();
+const today = now.toISOString().slice(0,10);
 document.getElementById('bc_from').value = today.slice(0,8) + '01';
 document.getElementById('bc_to').value = today;
-loadKhoThuoc();
-loadBaoCao();
+document.getElementById('nk_ngay').value = today;
+document.getElementById('nk_gio').value = now.toTimeString().slice(0,5);
+
+(async () => {
+  await loadLoaiOptions();
+  loadKhos();
+  addNkRow();
+  addNkRow();
+  loadKhoThuoc();
+  loadBaoCao();
+
+  const tabParam = new URLSearchParams(window.location.search).get('tab');
+  if (tabParam === 'nhapkho') openTab('tab_nhap', document.getElementById('btn_tab_nhap'));
+  else if (tabParam === 'bc') openTab('tab_bc', document.getElementById('btn_tab_bc'));
+})();
 </script>
 {% endblock %}

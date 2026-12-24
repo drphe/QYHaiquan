@@ -10,6 +10,8 @@ class DonViConfig(Base):
     ten_don_vi_ql = Column(String(255), default="")
     ma_don_vi = Column(String(50), default="")
     ten_don_vi = Column(String(255), default="Phòng Quân y - Đơn vị")
+    dia_chi = Column(String(255), default="")
+    logo_url = Column(String(255), default="")
 
 class PhongBanTrucThuoc(Base):
     __tablename__ = "phong_ban_truc_thuoc"
@@ -65,6 +67,7 @@ class DmThuoc(Base):
     __tablename__ = "dm_thuoc"
     id = Column(Integer, primary_key=True, index=True)
     ma_thuoc = Column(String(100), index=True, default="")
+    loai = Column(String(50), default="Thuốc")
     ten_thuoc = Column(String(255), nullable=False)
     hoat_chat = Column(String(255), default="")
     cach_dung = Column(String(255), default="")
@@ -126,6 +129,7 @@ class PhieuNhapKhoCT(Base):
 class KcbDotKham(Base):
     __tablename__ = "kcb_dot_kham"
     id = Column(Integer, primary_key=True, index=True)
+    ma_kcb = Column(String(30), default="", index=True)
     ngay_kham = Column(String(20), nullable=False, index=True)
     gio_kham = Column(String(10), default="")
     cap_bac = Column(String(50), default="")
@@ -150,6 +154,13 @@ class KcbDotKham(Base):
     tong_tien_dvkt = Column(Float, default=0.0)
     tong_cong = Column(Float, default=0.0)
     ghi_chu = Column(Text, default="")
+    ct_tinh_trang = Column(Text, default="")
+    ct_chan_doan = Column(Text, default="")
+    ct_phuong_tien = Column(String(150), default="")
+    ct_thoi_gian = Column(String(50), default="")
+    ct_benh_vien = Column(String(255), default="")
+    ct_dung_tuyen = Column(Boolean, default=True)
+    ct_bac_si = Column(String(255), default="")
     created_at = Column(DateTime, default=datetime.now)
     thuoc_ct = relationship("KcbThuocCT", back_populates="dot_kham", cascade="all, delete-orphan")
     dvkt_ct = relationship("KcbDvktCT", back_populates="dot_kham", cascade="all, delete-orphan")

@@ -1,0 +1,344 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="display:grid; grid-template-columns: 270px 1fr; gap: 14px;">
+  <!-- CỘT TRÁI: LOẠI BÁO CÁO -->
+  <div class="card" style="padding:12px;">
+    <h4 style="margin:0 0 10px 0; color:#0c4a6e;">LOẠI BÁO CÁO</h4>
+    <div style="display:flex; flex-direction:column; gap:6px;">
+      <button type="button" class="btn" style="text-align:left; width:100%;" id="rep_btn_ct" onclick="selectReport('chuyentuyen')">
+        🚑 Theo dõi danh sách chuyển tuyến
+      </button>
+      <button type="button" class="btn btn-secondary" style="text-align:left; width:100%;" id="rep_btn_dvkt" onclick="selectReport('dvkt')">
+        📋 Tổng hợp Dịch vụ kỹ thuật
+      </button>
+      <button type="button" class="btn btn-secondary" style="text-align:left; width:100%;" id="rep_btn_kt" onclick="selectReport('kcb_thuoc')">
+        💊 Thống kê khám bệnh, cấp thuốc
+      </button>
+    </div>
+  </div>
+
+  <!-- CỘT PHẢI: TÙY CHỌN & KẾT QUẢ -->
+  <div class="card" style="padding:14px;">
+    <!-- PANEL 1: CHUYỂN TUYẾN -->
+    <div id="panel_chuyentuyen">
+      <h3 style="margin:0 0 12px 0; color:#0c4a6e;">BÁO CÁO THEO DÕI DANH SÁCH CHUYỂN TUYẾN</h3>
+      <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; background:#f8fafc; padding:12px; border:1px solid #cbd5e1; border-radius:4px; margin-bottom:12px;">
+        <label>Từ ngày<input id="ct_from" type="date" style="width:100%;"></label>
+        <label>Đến ngày<input id="ct_to" type="date" style="width:100%;"></label>
+        <label>Tuyến chuyển
+          <select id="ct_tuyen" style="width:100%;">
+            <option value="all">Tất cả</option>
+            <option value="dung">Đúng tuyến</option>
+            <option value="trai">Trái tuyến</option>
+          </select>
+        </label>
+        <label>Bệnh viện chuyển đến<input id="ct_bv" placeholder="Tìm tên bệnh viện..." style="width:100%;"></label>
+        <label>Bác sĩ khám<input id="ct_bs" placeholder="Tìm tên bác sĩ..." list="bc_bs_list" style="width:100%;"></label>
+        <label>Đơn vị bệnh nhân<input id="ct_dv" placeholder="Tìm đơn vị..." style="width:100%;"></label>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <button type="button" class="btn" onclick="loadChuyenTuyen()">📊 Xem báo cáo</button>
+        <button type="button" class="btn btn-success" onclick="exportChuyenTuyen()">📤 Xuất Excel</button>
+        <button type="button" class="btn btn-secondary" onclick="window.print()">🖨 In báo cáo</button>
+      </div>
+      <div id="rep_summary" style="font-size:13px; color:#334155; margin-bottom:8px;">Tổng cộng: <b>0</b> lượt chuyển tuyến</div>
+      <div style="overflow-x:auto;">
+        <table style="margin-top:0; font-size:12.5px;">
+          <thead>
+            <tr>
+              <th style="width:40px;">STT</th><th>Mã KCB</th><th>Ngày khám</th><th>Họ tên BN</th>
+              <th>Năm sinh</th><th>Đơn vị</th><th>Chẩn đoán</th><th>Tình trạng lúc đi</th>
+              <th>Phương tiện</th><th>Thời gian chuyển</th><th>Bệnh viện chuyển đến</th><th>Tuyến</th><th>Bác sĩ</th>
+            </tr>
+          </thead>
+          <tbody id="bc_ct_tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PANEL 2: TỔNG HỢP DVKT -->
+    <div id="panel_dvkt" style="display:none;">
+      <h3 style="margin:0 0 12px 0; color:#0c4a6e;">BẢNG KÊ TỔNG HỢP TIỀN DỊCH VỤ KỸ THUẬT</h3>
+      <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; background:#f8fafc; padding:12px; border:1px solid #cbd5e1; border-radius:4px; margin-bottom:12px;">
+        <label>Kiểu thời gian
+          <select id="dv_mode" style="width:100%;" onchange="onDvktModeChange()">
+            <option value="range">Khoảng thời gian</option>
+            <option value="month">Theo Tháng</option>
+            <option value="quarter">Theo Quý</option>
+            <option value="year">Theo Năm</option>
+          </select>
+        </label>
+        <label id="dv_lbl_from">Từ ngày<input id="dv_from" type="date" style="width:100%;"></label>
+        <label id="dv_lbl_to">Đến ngày<input id="dv_to" type="date" style="width:100%;"></label>
+        <label id="dv_lbl_month" style="display:none;">Tháng
+          <select id="dv_month" style="width:100%;">
+            <option value="1">Tháng 1</option><option value="2">Tháng 2</option><option value="3">Tháng 3</option>
+            <option value="4">Tháng 4</option><option value="5">Tháng 5</option><option value="6">Tháng 6</option>
+            <option value="7">Tháng 7</option><option value="8">Tháng 8</option><option value="9">Tháng 9</option>
+            <option value="10">Tháng 10</option><option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+          </select>
+        </label>
+        <label id="dv_lbl_quarter" style="display:none;">Quý
+          <select id="dv_quarter" style="width:100%;">
+            <option value="1">Quý I</option><option value="2">Quý II</option>
+            <option value="3">Quý III</option><option value="4">Quý IV</option>
+          </select>
+        </label>
+        <label id="dv_lbl_year" style="display:none;">Năm
+          <input id="dv_year" type="number" style="width:100%;">
+        </label>
+        <label>Bác sĩ (tùy chọn)<input id="dv_bs" placeholder="Tất cả bác sĩ" list="bc_bs_list" style="width:100%;"></label>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <button type="button" class="btn" onclick="loadDvktReport()">📊 Xem báo cáo</button>
+        <button type="button" class="btn btn-success" onclick="exportDvktReport()">📤 Xuất Excel</button>
+        <button type="button" class="btn btn-secondary" onclick="printDvktReport()">🖨 In báo cáo (A4 ngang)</button>
+      </div>
+      <div id="dv_summary" style="font-size:13px; color:#334155; margin-bottom:8px;"></div>
+      <div style="overflow-x:auto;">
+        <table style="margin-top:0; font-size:12px;">
+          <thead id="bc_dv_thead"></thead>
+          <tbody id="bc_dv_tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PANEL 3: THỐNG KÊ KHÁM BỆNH, CẤP THUỐC HÀNG NGÀY -->
+    <div id="panel_kcb_thuoc" style="display:none;">
+      <h3 style="margin:0 0 12px 0; color:#0c4a6e;">THỐNG KÊ KHÁM BỆNH, CẤP THUỐC HÀNG NGÀY</h3>
+      <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; background:#f8fafc; padding:12px; border:1px solid #cbd5e1; border-radius:4px; margin-bottom:12px;">
+        <label>Từ ngày<input id="kt_from" type="date" style="width:100%;"></label>
+        <label>Đến ngày<input id="kt_to" type="date" style="width:100%;"></label>
+        <label>Họ và tên<input id="kt_q" placeholder="Tìm họ tên bệnh nhân..." style="width:100%;"></label>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <button type="button" class="btn" onclick="loadKcbThuocReport()">📊 Lấy DL</button>
+        <button type="button" class="btn btn-success" onclick="exportKcbThuocReport()">📤 Xuất Excel</button>
+        <button type="button" class="btn btn-secondary" onclick="printKcbThuocReport()">🖨 In (A4 ngang)</button>
+      </div>
+      <div id="kt_summary" style="font-size:13px; color:#334155; margin-bottom:8px;"></div>
+      <div style="overflow-x:auto;">
+        <table style="margin-top:0; font-size:12px;">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width:36px;">STT</th>
+              <th rowspan="2" style="min-width:165px;">Họ và tên / Tuổi<br>Cấp bậc - Chức vụ / Đơn vị</th>
+              <th rowspan="2" style="min-width:210px;">Triệu chứng và chẩn đoán</th>
+              <th rowspan="2" style="width:45px;">Lần khám</th>
+              <th rowspan="2" style="min-width:190px;">Tên thuốc và<br>phương pháp điều trị</th>
+              <th colspan="2" style="text-align:center;">Số lượng thuốc cấp</th>
+              <th rowspan="2" style="width:70px;">Ký nhận</th>
+              <th rowspan="2" style="width:80px;">Kết quả</th>
+            </tr>
+            <tr>
+              <th style="width:52px; text-align:center;">Đ.vị tính</th>
+              <th style="width:48px; text-align:center;">SL</th>
+            </tr>
+          </thead>
+          <tbody id="bc_kt_tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<datalist id="bc_bs_list"></datalist>
+
+<script>
+function selectReport(kind) {
+  document.getElementById('panel_chuyentuyen').style.display = kind === 'chuyentuyen' ? 'block' : 'none';
+  document.getElementById('panel_dvkt').style.display = kind === 'dvkt' ? 'block' : 'none';
+  document.getElementById('panel_kcb_thuoc').style.display = kind === 'kcb_thuoc' ? 'block' : 'none';
+  document.getElementById('rep_btn_ct').className = kind === 'chuyentuyen' ? 'btn' : 'btn btn-secondary';
+  document.getElementById('rep_btn_dvkt').className = kind === 'dvkt' ? 'btn' : 'btn btn-secondary';
+  document.getElementById('rep_btn_kt').className = kind === 'kcb_thuoc' ? 'btn' : 'btn btn-secondary';
+  if (kind === 'dvkt') loadDvktReport();
+  if (kind === 'kcb_thuoc') loadKcbThuocReport();
+}
+
+function getCtParams() {
+  const p = new URLSearchParams();
+  const f = document.getElementById('ct_from').value;
+  const t = document.getElementById('ct_to').value;
+  const tuyen = document.getElementById('ct_tuyen').value;
+  const bv = document.getElementById('ct_bv').value.trim();
+  const bs = document.getElementById('ct_bs').value.trim();
+  const dv = document.getElementById('ct_dv').value.trim();
+  if (f) p.set('from_date', f);
+  if (t) p.set('to_date', t);
+  if (tuyen && tuyen !== 'all') p.set('tuyen', tuyen);
+  if (bv) p.set('benh_vien', bv);
+  if (bs) p.set('bac_si', bs);
+  if (dv) p.set('don_vi', dv);
+  return p;
+}
+
+async function loadChuyenTuyen() {
+  const params = getCtParams();
+  const rows = await fetch('/api/baocao/chuyentuyen?' + params.toString()).then(r => r.json());
+  document.getElementById('rep_summary').innerHTML = `Tổng cộng: <b>${rows.length}</b> lượt chuyển tuyến`;
+  const tb = document.getElementById('bc_ct_tbody');
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="13" style="text-align:center; color:#64748b; padding:14px;">Không có dữ liệu chuyển tuyến phù hợp</td></tr>';
+    return;
+  }
+  tb.innerHTML = rows.map((r, i) => `
+    <tr>
+      <td style="text-align:center;">${i + 1}</td>
+      <td>${r.ma_kcb}</td><td>${r.ngay_kham}</td><td><b>${r.ho_ten_bn}</b></td>
+      <td>${r.nam_sinh}</td><td>${r.don_vi_bn}</td><td>${r.ct_chan_doan}</td>
+      <td>${r.ct_tinh_trang}</td><td>${r.ct_phuong_tien}</td><td>${r.ct_thoi_gian}</td>
+      <td>${r.ct_benh_vien}</td>
+      <td style="text-align:center;">${r.ct_dung_tuyen ? 'Đúng tuyến' : 'Trái tuyến'}</td>
+      <td>${r.ct_bac_si}</td>
+    </tr>`).join('');
+}
+
+function exportChuyenTuyen() {
+  window.location = '/api/baocao/chuyentuyen/export?' + getCtParams().toString();
+}
+
+function onDvktModeChange() {
+  const m = document.getElementById('dv_mode').value;
+  document.getElementById('dv_lbl_from').style.display = m === 'range' ? 'block' : 'none';
+  document.getElementById('dv_lbl_to').style.display = m === 'range' ? 'block' : 'none';
+  document.getElementById('dv_lbl_month').style.display = m === 'month' ? 'block' : 'none';
+  document.getElementById('dv_lbl_quarter').style.display = m === 'quarter' ? 'block' : 'none';
+  document.getElementById('dv_lbl_year').style.display = (m === 'month' || m === 'quarter' || m === 'year') ? 'block' : 'none';
+}
+
+function getDvktParams() {
+  const p = new URLSearchParams();
+  const mode = document.getElementById('dv_mode').value;
+  p.set('mode', mode);
+  if (mode === 'range') {
+    const f = document.getElementById('dv_from').value;
+    const t = document.getElementById('dv_to').value;
+    if (f) p.set('from_date', f);
+    if (t) p.set('to_date', t);
+  } else {
+    p.set('year', document.getElementById('dv_year').value || new Date().getFullYear());
+    if (mode === 'month') p.set('month', document.getElementById('dv_month').value);
+    if (mode === 'quarter') p.set('quarter', document.getElementById('dv_quarter').value);
+  }
+  const bs = document.getElementById('dv_bs').value.trim();
+  if (bs) p.set('bac_si', bs);
+  return p;
+}
+
+async function loadDvktReport() {
+  const res = await fetch('/api/baocao/dvkt?' + getDvktParams().toString()).then(r => r.json());
+  document.getElementById('dv_summary').innerHTML = `Kỳ: <b>${res.period_label}</b> — Tổng cộng: <b>${Number(res.grand_total || 0).toLocaleString('vi-VN')} đ</b> (${res.grand_total_words})`;
+  document.getElementById('bc_dv_thead').innerHTML = `
+    <tr>
+      <th rowspan="2" style="width:45px;">STT</th>
+      <th rowspan="2">Tên dịch vụ kỹ thuật</th>
+      <th rowspan="2" style="width:120px;">Đơn giá</th>
+      <th colspan="2" style="text-align:center;">Tổng</th>
+    </tr>
+    <tr>
+      <th style="width:100px; text-align:center;">Số lượng DVKT</th>
+      <th style="width:130px; text-align:right;">Thành tiền</th>
+    </tr>`;
+
+  const tb = document.getElementById('bc_dv_tbody');
+  if (!res.rows || !res.rows.length) {
+    tb.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:14px;">Không có dữ liệu DVKT trong kỳ đã chọn</td></tr>';
+    return;
+  }
+  let body = res.rows.map(r => `
+    <tr>
+      <td style="text-align:center;">${r.stt}</td>
+      <td>${r.ten_dvkt}</td>
+      <td style="text-align:right;">${Number(r.don_gia || 0).toLocaleString('vi-VN')}</td>
+      <td style="text-align:center;">${r.sl || ''}</td>
+      <td style="text-align:right;">${r.tt ? Number(r.tt).toLocaleString('vi-VN') : ''}</td>
+    </tr>`).join('');
+  body += `<tr style="font-weight:bold; background:#e0f2fe;">
+      <td colspan="3" style="text-align:right;">Tổng cộng:</td>
+      <td style="text-align:center;">${res.total_qty || 0}</td>
+      <td style="text-align:right;">${Number(res.grand_total || 0).toLocaleString('vi-VN')} đ</td>
+    </tr>`;
+  tb.innerHTML = body;
+}
+
+function exportDvktReport() {
+  window.location = '/api/baocao/dvkt/export?' + getDvktParams().toString();
+}
+
+function printDvktReport() {
+  window.open('/baocao/dvkt/print?' + getDvktParams().toString(), '_blank');
+}
+
+function getKcbThuocParams() {
+  const p = new URLSearchParams();
+  const f = document.getElementById('kt_from').value;
+  const t = document.getElementById('kt_to').value;
+  const q = document.getElementById('kt_q').value.trim();
+  if (f) p.set('from_date', f);
+  if (t) p.set('to_date', t);
+  if (q) p.set('q', q);
+  return p;
+}
+
+async function loadKcbThuocReport() {
+  const res = await fetch('/api/baocao/kcb-thuoc?' + getKcbThuocParams().toString()).then(r => r.json());
+  document.getElementById('kt_summary').innerHTML = `Tổng cộng: <b>${res.total_patients || 0}</b> lượt khám bệnh, cấp thuốc`;
+  const tb = document.getElementById('bc_kt_tbody');
+  if (!res.groups || !res.groups.length) {
+    tb.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#64748b; padding:14px;">Không có dữ liệu khám bệnh, cấp thuốc trong khoảng thời gian đã chọn</td></tr>';
+    return;
+  }
+  let html = '';
+  res.groups.forEach(g => {
+    html += `<tr style="background:#f1f5f9; font-weight:bold;"><td colspan="9">${g.label}</td></tr>`;
+    g.items.forEach(it => {
+      const sub = [it.cap_bac, it.chuc_vu, it.don_vi_bn].filter(Boolean).join(' - ');
+      const thuocHtml = it.thuoc.map(t => `<div>- ${t.ten_thuoc}${t.cach_dung ? ` <i>(${t.cach_dung})</i>` : ''}</div>`).join('');
+      const dvtHtml = it.thuoc.map(t => `<div>${t.dvt}</div>`).join('');
+      const slHtml = it.thuoc.map(t => `<div>${t.so_luong}</div>`).join('');
+      html += `<tr>
+        <td style="text-align:center;">${it.stt}</td>
+        <td><b>${it.ho_ten_bn}</b>${it.tuoi ? ` (${it.tuoi}t)` : ''}${sub ? `<br><span style="color:#475569;">${sub}</span>` : ''}</td>
+        <td style="white-space:pre-line;">${it.trieu_chung_cd}</td>
+        <td style="text-align:center;">${it.lan_kham}</td>
+        <td>${thuocHtml}</td>
+        <td style="text-align:center;">${dvtHtml}</td>
+        <td style="text-align:center;">${slHtml}</td>
+        <td></td><td></td>
+      </tr>`;
+    });
+  });
+  tb.innerHTML = html;
+}
+
+function exportKcbThuocReport() {
+  window.location = '/api/baocao/kcb-thuoc/export?' + getKcbThuocParams().toString();
+}
+
+function printKcbThuocReport() {
+  window.open('/baocao/kcb-thuoc/print?' + getKcbThuocParams().toString(), '_blank');
+}
+
+async function initBaoCao() {
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  document.getElementById('ct_from').value = today.slice(0, 8) + '01';
+  document.getElementById('ct_to').value = today;
+  document.getElementById('dv_from').value = today.slice(0, 8) + '01';
+  document.getElementById('dv_to').value = today;
+  document.getElementById('kt_from').value = today.slice(0, 8) + '01';
+  document.getElementById('kt_to').value = today;
+  document.getElementById('dv_month').value = String(now.getMonth() + 1);
+  document.getElementById('dv_quarter').value = String(Math.floor(now.getMonth() / 3) + 1);
+  document.getElementById('dv_year').value = String(now.getFullYear());
+  try {
+    const nvs = await fetch('/api/nhanvien').then(r => r.json());
+    document.getElementById('bc_bs_list').innerHTML = nvs.map(x => `<option value="${x.ho_ten}">`).join('');
+  } catch (e) {}
+  loadChuyenTuyen();
+}
+
+initBaoCao();
+</script>
+{% endblock %}

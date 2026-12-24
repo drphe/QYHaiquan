@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>
+    {% if form_type == 'donthuoc' %}Đơn thuốc - {{ kcb.ma_kcb }}
+    {% elif form_type == 'dvkt' %}Phiếu chỉ định DVKT - {{ kcb.ma_kcb }}
+    {% elif form_type == 'thanhtoan' %}Bảng kê chi phí KCB - {{ kcb.ma_kcb }}
+    {% else %}Phiếu chuyển tuyến - {{ kcb.ma_kcb }}{% endif %}
+  </title>
+  <style>
+    @page {
+      size: {% if form_type == 'thanhtoan' %}A4 landscape{% else %}A5 portrait{% endif %};
+      margin: {% if form_type == 'thanhtoan' %}9mm 10mm{% else %}8mm{% endif %};
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Times New Roman", Times, serif;
+      font-size: 12px;
+      color: #000;
+      background: #e2e8f0;
+    }
+    .toolbar {
+      text-align: center;
+      padding: 10px;
+      background: #0c4a6e;
+      color: #fff;
+    }
+    .toolbar button {
+      padding: 6px 16px;
+      margin: 0 4px;
+      font-size: 13px;
+      cursor: pointer;
+      border-radius: 3px;
+      border: 1px solid #fff;
+      background: #0284c7;
+      color: #fff;
+      font-weight: 600;
+    }
+    .toolbar button.sec {
+      background: #e2e8f0;
+      color: #0f172a;
+      border-color: #94a3b8;
+    }
+    .sheet {
+      width: {% if form_type == 'thanhtoan' %}277mm{% else %}148mm{% endif %};
+      min-height: {% if form_type == 'thanhtoan' %}190mm{% else %}200mm{% endif %};
+      margin: 12px auto;
+      padding: 7mm 8mm;
+      background: #fff;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+    }
+    .hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .hdr-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      flex: 1;
+    }
+    .hdr-logo {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .org-lines {
+      line-height: 1.28;
+      font-size: 10.5px;
+    }
+    .org-lines .bold { font-weight: bold; }
+    .hdr-right {
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .barcode-box svg {
+      height: 34px;
+      width: auto;
+      max-width: 140px;
+      display: block;
+      margin: 0 auto;
+    }
+    .barcode-text {
+      font-size: 10.5px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+      margin-top: 2px;
+    }
+    .doc-title {
+      text-align: center;
+      font-size: 16px;
+      font-weight: bold;
+      margin: 10px 0 8px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .info-line {
+      margin: 3px 0;
+      line-height: 1.38;
+    }
+    .info-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      margin: 3px 0;
+      line-height: 1.38;
+    }
+    .chk {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 1px solid #000;
+      text-align: center;
+      line-height: 11px;
+      font-size: 10px;
+      margin-right: 3px;
+      vertical-align: middle;
+    }
+    table.tbl {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font-size: 11.5px;
+    }
+    table.tbl th, table.tbl td {
+      border: 1px solid #000;
+      padding: 4px 5px;
+      vertical-align: top;
+    }
+    table.tbl th {
+      font-weight: bold;
+      text-align: center;
+      background: #f8fafc;
+    }
+    .sig-wrap {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 14px;
+      font-size: 11.5px;
+    }
+    .sig-left { width: 45%; }
+    .sig-right {
+      width: 52%;
+      text-align: center;
+    }
+    .sig-date { font-style: italic; margin-bottom: 2px; }
+    .sig-role { font-weight: bold; margin-bottom: 42px; }
+    .sig-name { font-weight: bold; }
+    .footer-note {
+      margin-top: 12px;
+      font-size: 10.5px;
+      font-style: italic;
+      line-height: 1.4;
+    }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .sheet {
+        width: auto;
+        min-height: auto;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button onclick="window.print()">🖨 In {% if form_type == 'thanhtoan' %}bảng kê (A4 ngang){% else %}phiếu (A5){% endif %}</button>
+    <button class="sec" onclick="window.close()">Đóng</button>
+  </div>
+
+  <div class="sheet">
+    {% if form_type != 'thanhtoan' %}
+    <!-- HEADER CHUNG (A5) -->
+    <div class="hdr">
+      <div class="hdr-left">
+        <img class="hdr-logo" src="{{ logo_url }}" alt="Logo">
+        <div class="org-lines">
+          {% if form_type == 'donthuoc' %}<div class="bold">Mã KCB: {{ kcb.ma_kcb }}</div>{% endif %}
+          {% if cfg and cfg.ten_don_vi_ql %}<div>{{ cfg.ten_don_vi_ql | upper }}</div>{% endif %}
+          <div class="bold">{{ (cfg.ten_don_vi if cfg and cfg.ten_don_vi else 'VIỆN Y HỌC') | upper }}</div>
+          {% if cfg and cfg.dia_chi %}<div>Địa chỉ: {{ cfg.dia_chi }}</div>{% endif %}
+        </div>
+      </div>
+      <div class="hdr-right">
+        <div class="barcode-box" id="bcBox"></div>
+        <div class="barcode-text">{% if form_type != 'donthuoc' %}Mã KCB: {% endif %}{{ kcb.ma_kcb }}</div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if form_type == 'donthuoc' %}
+      <!-- ===== MẪU 1: ĐƠN THUỐC (A5) ===== -->
+      <div class="doc-title">ĐƠN THUỐC</div>
+      <div class="info-line">Họ và tên: <strong style="text-transform:uppercase;">{{ kcb.ho_ten_bn }}</strong></div>
+      <div class="info-row">
+        <span>Ngày sinh: <strong>{{ ns_disp }}</strong></span>
+        <span>Giới tính:
+          <span class="chk">{% if kcb.gioi_tinh == 'Nam' %}x{% endif %}</span>Nam&nbsp;
+          <span class="chk">{% if kcb.gioi_tinh == 'Nữ' %}x{% endif %}</span>Nữ
+        </span>
+      </div>
+      {% if kcb.cap_bac or kcb.chuc_vu or kcb.don_vi_bn %}
+      <div class="info-line">
+        {% if kcb.cap_bac %}Cấp bậc: {{ kcb.cap_bac }}&nbsp;&nbsp;{% endif %}
+        {% if kcb.chuc_vu %}Chức vụ: {{ kcb.chuc_vu }}&nbsp;&nbsp;{% endif %}
+        {% if kcb.don_vi_bn %}Đơn vị: {{ kcb.don_vi_bn }}{% endif %}
+      </div>
+      {% endif %}
+      <div class="info-line">Mã số thẻ bảo hiểm y tế (nếu có): <strong>{{ kcb.so_the_bhyt or '' }}</strong></div>
+      <div class="info-line">Chẩn đoán: {{ chandoan_full }}</div>
+      <div class="info-line" style="margin-top:6px;">Thuốc điều trị:</div>
+
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th style="width:32px;">STT</th>
+            <th>Tên thuốc, nồng độ, hàm lượng</th>
+            <th style="width:52px;">ĐVT</th>
+            <th style="width:44px;">SL</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in kcb.thuoc_ct %}
+          <tr>
+            <td style="text-align:center;">{{ loop.index }}</td>
+            <td>
+              <strong>{{ t.ten_thuoc }}</strong>
+              {% if t.cach_dung %}<div style="font-style:italic; margin-top:2px;">{{ t.cach_dung }}</div>{% endif %}
+            </td>
+            <td style="text-align:center;">{{ t.dvt }}</td>
+            <td style="text-align:center;">{{ '%02d'|format(t.so_luong|int) if t.so_luong == t.so_luong|int else t.so_luong }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="text-align:center; font-style:italic;">Không có thuốc kê đơn</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <div class="sig-wrap">
+        <div class="sig-left"><strong>Lời dặn:</strong><br>{{ kcb.ghi_chu or '' }}</div>
+        <div class="sig-right">
+          <div class="sig-date">Ngày {{ ngay_str }} tháng {{ thang_str }} năm {{ nam_str }}</div>
+          <div class="sig-role">Bác sĩ/Y sĩ khám bệnh</div>
+          <div class="sig-name">{{ kcb.bac_si_ten or '' }}</div>
+        </div>
+      </div>
+
+      <div class="footer-note">
+        - Khám lại xin mang theo đơn này.
+      </div>
+
+    {% elif form_type == 'dvkt' %}
+      <!-- ===== MẪU 2: PHIẾU CHỈ ĐỊNH DVKT (A5) ===== -->
+      <div class="doc-title">PHIẾU CHỈ ĐỊNH DỊCH VỤ KỸ THUẬT</div>
+      <div class="info-row">
+        <span>Họ tên: <strong style="text-transform:uppercase;">{{ kcb.ho_ten_bn }}</strong></span>
+        <span>Năm sinh: <strong>{{ ns_disp }}</strong></span>
+        <span>Giới tính: <strong>{{ kcb.gioi_tinh }}</strong></span>
+      </div>
+      {% if kcb.cap_bac or kcb.chuc_vu or kcb.don_vi_bn %}
+      <div class="info-line">Đơn vị: {{ kcb.don_vi_bn or '' }}
+        {% if kcb.cap_bac %} | Cấp bậc: {{ kcb.cap_bac }}{% endif %}
+        {% if kcb.chuc_vu %} | Chức vụ: {{ kcb.chuc_vu }}{% endif %}
+      </div>
+      {% endif %}
+      <div class="info-row">
+        <span>Số thẻ BHYT: <strong>{{ kcb.so_the_bhyt or '' }}</strong></span>
+        <span>Nơi ĐK KCB BĐ: {{ kcb.noi_dk_kcb_ten or '' }}</span>
+      </div>
+      <div class="info-line">Chẩn đoán sơ bộ: {{ chandoan_full }}</div>
+
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th style="width:32px;">TT</th>
+            <th>Tên dịch vụ</th>
+            <th style="width:50px;">ĐVT</th>
+            <th style="width:40px;">SL</th>
+            <th style="width:85px;">Thành tiền</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in kcb.dvkt_ct %}
+          <tr>
+            <td style="text-align:center;">{{ loop.index }}</td>
+            <td>{{ d.ten_dvkt }}</td>
+            <td style="text-align:center;">{{ d.dvt }}</td>
+            <td style="text-align:center;">{{ d.so_luong|int if d.so_luong == d.so_luong|int else d.so_luong }}</td>
+            <td style="text-align:right;">{{ '{:,.0f}'.format(d.thanh_tien or 0).replace(',', '.') }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="text-align:center; font-style:italic;">Không có dịch vụ kỹ thuật chỉ định</td></tr>
+          {% endfor %}
+          <tr style="font-weight:bold;">
+            <td colspan="4">Tổng cộng:</td>
+            <td style="text-align:right;">{{ '{:,.0f}'.format(kcb.tong_tien_dvkt or 0).replace(',', '.') }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="sig-wrap">
+        <div class="sig-left"></div>
+        <div class="sig-right">
+          <div class="sig-date">{% if kcb.gio_kham %}{{ kcb.gio_kham }}, {% endif %}Ngày {{ ngay_str }} tháng {{ thang_str }} năm {{ nam_str }}</div>
+          <div class="sig-role">BÁC SĨ CHỈ ĐỊNH</div>
+          <div class="sig-name">{{ kcb.bac_si_ten or '' }}</div>
+        </div>
+      </div>
+
+    {% elif form_type == 'thanhtoan' %}
+      <!-- ===== MẪU 3: BẢNG KÊ CHI PHÍ KCB (A4 NGANG) ===== -->
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <img class="hdr-logo" src="{{ logo_url }}" alt="Logo" style="width:46px; height:46px;">
+          <div style="text-align:center; line-height:1.3; font-size:12px;">
+            {% if cfg and cfg.ten_don_vi_ql %}<div>{{ cfg.ten_don_vi_ql | upper }}</div>{% endif %}
+            <div style="font-weight:bold; text-decoration:underline;">{{ (cfg.ten_don_vi if cfg and cfg.ten_don_vi else 'NGÀNH QUÂN Y') | upper }}</div>
+          </div>
+        </div>
+        <div class="hdr-right">
+          <div class="barcode-box" id="bcBox"></div>
+          <div class="barcode-text">Mã KCB: {{ kcb.ma_kcb }}</div>
+        </div>
+      </div>
+
+      <div class="doc-title" style="font-size:16px; margin:6px 0 8px 0;">BẢNG KÊ CHI PHÍ KHÁM BỆNH, CHỮA BỆNH CỦA QUÂN NHÂN TẠI QUÂN Y ĐƠN VỊ</div>
+
+      <div style="font-weight:bold; margin:4px 0;">I. Hành chính</div>
+      <div style="display:grid; grid-template-columns: 2.2fr 1fr 1fr; gap:4px 12px; font-size:12.5px; line-height:1.45;">
+        <div>Họ tên bệnh nhân: <strong style="text-transform:uppercase;">{{ kcb.ho_ten_bn }}</strong></div>
+        <div>Giới tính: <strong>{{ kcb.gioi_tinh }}</strong></div>
+        <div>Năm sinh: <strong>{{ ns_disp }}</strong></div>
+        <div>Đơn vị: {{ kcb.don_vi_bn or '' }}</div>
+        <div>Cấp bậc: {{ kcb.cap_bac or '' }}</div>
+        <div></div>
+        <div>Chức vụ: {{ kcb.chuc_vu or '' }}</div>
+        <div style="grid-column:span 2;">Mã thẻ: <strong>{{ kcb.so_the_bhyt or '' }}</strong></div>
+      </div>
+      <div style="font-size:12.5px; margin:4px 0 6px 0;">Chẩn đoán: {{ chandoan_full }}</div>
+
+      <table class="tbl" style="font-size:12px;">
+        <thead>
+          <tr>
+            <th style="width:40px;">TT</th>
+            <th>Nội dung</th>
+            <th style="width:90px;">Đơn vị tính</th>
+            <th style="width:80px;">Số lượng</th>
+            <th style="width:105px;">Đơn giá</th>
+            <th style="width:115px;">Thành tiền</th>
+            <th style="width:120px;">Ghi chú</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="font-weight:bold;">
+            <td style="text-align:center;">I</td>
+            <td colspan="6">Thuốc</td>
+          </tr>
+          {% for t in thuoc_items %}
+          <tr>
+            <td style="text-align:center;">{{ loop.index }}</td>
+            <td>{{ t.ten_thuoc }}</td>
+            <td style="text-align:center;">{{ t.dvt }}</td>
+            <td style="text-align:center;">{{ t.so_luong|int if t.so_luong == t.so_luong|int else t.so_luong }}</td>
+            <td style="text-align:right;">{{ '{:,.0f}'.format(t.don_gia or 0).replace(',', '.') }}</td>
+            <td style="text-align:right;">{{ '{:,.0f}'.format(t.thanh_tien or 0).replace(',', '.') }}</td>
+            <td></td>
+          </tr>
+          {% endfor %}
+          {% if thuoc_items|length < 3 %}
+          {% for _ in range(3 - thuoc_items|length) %}
+          <tr><td style="height:20px;">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          {% endfor %}
+          {% endif %}
+
+          <tr style="font-weight:bold;">
+            <td style="text-align:center;">II</td>
+            <td colspan="6">Vật tư y tế</td>
+          </tr>
+          {% for vt in vattu_items %}
+          <tr>
+            <td style="text-align:center;">{{ loop.index }}</td>
+            <td>{{ vt.ten_thuoc }}</td>
+            <td style="text-align:center;">{{ vt.dvt }}</td>
+            <td style="text-align:center;">{{ vt.so_luong|int if vt.so_luong == vt.so_luong|int else vt.so_luong }}</td>
+            <td style="text-align:right;">{{ '{:,.0f}'.format(vt.don_gia or 0).replace(',', '.') }}</td>
+            <td style="text-align:right;">{{ '{:,.0f}'.format(vt.thanh_tien or 0).replace(',', '.') }}</td>
+            <td></td>
+          </tr>
+          {% endfor %}
+          {% if vattu_items|length < 2 %}
+          {% for _ in range(2 - vattu_items|length) %}
+          <tr><td style="height:20px;">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          {% endfor %}
+          {% endif %}
+
+          <tr style="font-weight:bold;">
+            <td style="text-align:center;">III</td>
+            <td colspan="6">Dịch vụ kỹ thuật</td>
+          </tr>
+          {% for d in kcb.dvkt_ct %}
+          <tr>
+            <td style="text-align:center;">{{ loop.index }}</td>
+            <td>{{ d.ten_dvkt }}</td>
+            <td style="text-align:center;">{{ d.dvt }}</td>
+            <td style="text-align:center;">{{ d.so_luong|int if d.so_luong == d.so_luong|int else d.so_luong }}</td>
+            <td style="text-align:right;">{{ '{:,.0f}'.format(d.don_gia or 0).replace(',', '.') }}</td>
+            <td style="text-align:right;">{{ '{:,.0f}'.format(d.thanh_tien or 0).replace(',', '.') }}</td>
+            <td></td>
+          </tr>
+          {% endfor %}
+          {% if kcb.dvkt_ct|length < 2 %}
+          {% for _ in range(2 - kcb.dvkt_ct|length) %}
+          <tr><td style="height:20px;">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+          {% endfor %}
+          {% endif %}
+
+          <tr style="font-weight:bold;">
+            <td></td>
+            <td colspan="4">Tổng cộng (I+II+III)</td>
+            <td style="text-align:right;">{{ '{:,.0f}'.format(tong_bang_ke).replace(',', '.') }}</td>
+            <td></td>
+          </tr>
+          <tr>
+            <td></td>
+            <td>Số tiền bằng chữ</td>
+            <td colspan="5" style="font-style:italic;">{{ tong_bang_chu }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; text-align:center; margin-top:16px; font-size:12.5px;">
+        <div>
+          <div style="margin-bottom:2px;">&nbsp;</div>
+          <div style="font-weight:bold; margin-bottom:52px;">NGƯỜI LẬP BẢNG KÊ</div>
+          <div style="font-weight:bold;">{{ user.ho_ten if user and user.ho_ten and user.ho_ten.strip().lower() != 'quản trị hệ thống' else '' }}</div>
+        </div>
+        <div>
+          <div style="margin-bottom:2px;">&nbsp;</div>
+          <div style="font-weight:bold; margin-bottom:52px;">XÁC NHẬN CỦA NGƯỜI NHẬN</div>
+          <div style="font-weight:bold;">{{ kcb.ho_ten_bn or '' }}</div>
+        </div>
+        <div>
+          <div style="font-style:italic; margin-bottom:2px;">Ngày {{ ngay_str }} tháng {{ thang_str }} năm {{ nam_str }}</div>
+          <div style="font-weight:bold; margin-bottom:52px;">PHỤ TRÁCH QUÂN Y</div>
+          <div style="font-weight:bold;">{{ kcb.bac_si_ten or '' }}</div>
+        </div>
+      </div>
+
+    {% else %}
+      <!-- ===== MẪU 4: PHIẾU CHUYỂN TUYẾN (A5) ===== -->
+      <div class="doc-title">PHIẾU CHUYỂN TUYẾN KHÁM CHỮA BỆNH</div>
+      <div class="info-row">
+        <span>Họ tên: <strong style="text-transform:uppercase;">{{ kcb.ho_ten_bn }}</strong></span>
+        <span>Năm sinh: <strong>{{ ns_disp }}</strong></span>
+        <span>Giới tính: <strong>{{ kcb.gioi_tinh }}</strong></span>
+      </div>
+      {% if kcb.cap_bac or kcb.chuc_vu or kcb.don_vi_bn %}
+      <div class="info-line">Đơn vị: {{ kcb.don_vi_bn or '' }}
+        {% if kcb.cap_bac %} | Cấp bậc: {{ kcb.cap_bac }}{% endif %}
+        {% if kcb.chuc_vu %} | Chức vụ: {{ kcb.chuc_vu }}{% endif %}
+      </div>
+      {% endif %}
+      <div class="info-row">
+        <span>Số thẻ BHYT: <strong>{{ kcb.so_the_bhyt or '' }}</strong></span>
+        <span>Nơi ĐK KCB BĐ: {{ kcb.noi_dk_kcb_ten or '' }}</span>
+      </div>
+
+      <div style="margin-top:8px; line-height:1.6;">
+        <div class="info-line"><strong>Bệnh viện chuyển đến:</strong> {{ kcb.ct_benh_vien or '' }}</div>
+        <div class="info-line"><strong>Lý do / Tuyến chuyển:</strong>&nbsp;
+          <span class="chk">{% if kcb.ct_dung_tuyen %}x{% endif %}</span>Đúng tuyến&nbsp;&nbsp;&nbsp;
+          <span class="chk">{% if not kcb.ct_dung_tuyen %}x{% endif %}</span>Trái tuyến
+        </div>
+        <div class="info-line"><strong>Chẩn đoán:</strong> {{ kcb.ct_chan_doan or chandoan_full }}</div>
+        <div class="info-line"><strong>Tình trạng bệnh nhân lúc đi:</strong><br>{{ kcb.ct_tinh_trang or '' }}</div>
+        <div class="info-line"><strong>Phương tiện vận chuyển:</strong> {{ kcb.ct_phuong_tien or '' }}</div>
+        <div class="info-line"><strong>Thời gian chuyển:</strong> {{ (kcb.ct_thoi_gian or '').replace('T', ' ') }}</div>
+      </div>
+
+      <div class="sig-wrap">
+        <div class="sig-left" style="text-align:center;">
+          <div class="sig-date">&nbsp;</div>
+          <div class="sig-role">Thủ trưởng đơn vị</div>
+        </div>
+        <div class="sig-right">
+          <div class="sig-date">Ngày {{ ngay_str }} tháng {{ thang_str }} năm {{ nam_str }}</div>
+          <div class="sig-role">Bác sĩ khám</div>
+          <div class="sig-name">{{ kcb.ct_bac_si or kcb.bac_si_ten or '' }}</div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <script>
+  // Pure offline SVG Code128B barcode generator (no external CDN needed)
+  (function renderCode128(text, targetId) {
+    const PATTERNS = [
+      "11011001100","11001101100","11001100110","10010011000","10010001100","10001001100","10011001000","10011000100",
+      "10001100100","11001001000","11001000100","11000100100","10110011100","10011011100","10011001110","10111001100",
+      "10011101100","10011100110","11001110010","11001011100","11001001110","11011100100","11001110100","11101101110",
+      "11101001100","11100101100","11100100110","11101100100","11100110100","11100110010","11011011000","11011000110",
+      "11000110110","10100011000","10001011000","10001000110","10110001000","10001101000","10001100010","11010001000",
+      "11000101000","11000100010","10110111000","10110001110","10001101110","10111011000","10111000110","10001110110",
+      "11101110110","11010001110","11000101110","11011101000","11011100010","11011101110","11101011000","11101000110",
+      "11100010110","11101101000","11101100010","11100011010","11101111010","11001000010","11110001010","10100110000",
+      "10100001100","10010110000","10010000110","10000101100","10000100110","10110010000","10110000100","10011010000",
+      "10011000010","10000110100","10000110010","11000010010","11001010000","11110111010","11000010100","10001111010",
+      "10100111100","10010111100","10010011110","10111100100","10011110100","10011110010","11110100100","11110010100",
+      "11110010010","11011011110","11011110110","11110110110","10101111000","10100011110","10001011110","10111101000",
+      "10111100010","11110101000","11110100010","10111011110","10111101110","11101011110","11110101110","11010000100",
+      "11010010000","11010011100","1100011101011"
+    ];
+    const el = document.getElementById(targetId);
+    if (!el || !text) return;
+    const codes = [104]; // Start Code B
+    let checksum = 104;
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      const val = (c >= 32 && c <= 126) ? (c - 32) : 0;
+      codes.push(val);
+      checksum += val * (i + 1);
+    }
+    codes.push(checksum % 103);
+    codes.push(106); // Stop
+    const bits = codes.map(code => PATTERNS[code]).join('');
+    const h = 44;
+    let rects = '';
+    for (let i = 0; i < bits.length; i++) {
+      if (bits[i] === '1') {
+        rects += `<rect x="${i}" y="0" width="1" height="${h}" fill="#000"/>`;
+      }
+    }
+    el.innerHTML = `<svg viewBox="0 0 ${bits.length} ${h}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">${rects}</svg>`;
+  })({{ (kcb.ma_kcb or '') | tojson }}, 'bcBox');
+  </script>
+</body>
+</html>

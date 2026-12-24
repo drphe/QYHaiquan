@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Bảng kê tổng hợp tiền DVKT - {{ res.period_label }}</title>
+  <style>
+    @page { size: A4 landscape; margin: 9mm 10mm; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Times New Roman", Times, serif;
+      font-size: 12px;
+      color: #000;
+      background: #e2e8f0;
+    }
+    .toolbar {
+      text-align: center;
+      padding: 10px;
+      background: #0c4a6e;
+      color: #fff;
+    }
+    .toolbar button {
+      padding: 6px 16px;
+      margin: 0 4px;
+      font-size: 13px;
+      cursor: pointer;
+      border-radius: 3px;
+      border: 1px solid #fff;
+      background: #0284c7;
+      color: #fff;
+      font-weight: 600;
+    }
+    .toolbar button.sec { background: #e2e8f0; color: #0f172a; border-color: #94a3b8; }
+    .sheet {
+      width: 277mm;
+      min-height: 190mm;
+      margin: 12px auto;
+      padding: 8mm 10mm;
+      background: #fff;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+    }
+    .top-hdr {
+      display: flex;
+      justify-content: space-between;
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.35;
+      margin-bottom: 10px;
+    }
+    .title {
+      text-align: center;
+      font-weight: bold;
+      font-size: 15.5px;
+      line-height: 1.35;
+      margin: 8px 0 12px 0;
+      text-transform: uppercase;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid #000;
+      padding: 5px 6px;
+    }
+    th {
+      text-align: center;
+      font-weight: bold;
+      background: #f8fafc;
+    }
+    .num { text-align: right; white-space: nowrap; }
+    .ctr { text-align: center; }
+    .sigs {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      text-align: center;
+      margin-top: 20px;
+      font-size: 12px;
+    }
+    .sig-role { font-weight: bold; margin-bottom: 52px; }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .sheet { width: auto; min-height: auto; margin: 0; padding: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button onclick="window.print()">🖨 In báo cáo (A4 ngang)</button>
+    <button class="sec" onclick="window.close()">Đóng</button>
+  </div>
+  <div class="sheet">
+    <div class="top-hdr">
+      <div>
+        <div>{{ (cfg.ten_don_vi_ql if cfg and cfg.ten_don_vi_ql else '') | upper }}</div>
+        <div style="font-weight:bold; text-decoration:underline;">{{ (cfg.ten_don_vi if cfg and cfg.ten_don_vi else 'QUÂN Y ĐƠN VỊ') | upper }}</div>
+      </div>
+      <div>
+        <div style="font-weight:bold;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+        <div style="font-weight:bold; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+      </div>
+    </div>
+
+    <div class="title">
+      <div>BẢNG KÊ TỔNG HỢP</div>
+      <div>TIỀN DỊCH VỤ KỸ THUẬT {{ res.period_label }}</div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th rowspan="2" style="width:42px;">Stt</th>
+          <th rowspan="2">Tên dịch vụ kỹ thuật</th>
+          <th rowspan="2" style="width:130px;">Đơn giá dịch vụ kỹ thuật</th>
+          <th colspan="2">Tổng</th>
+          <th rowspan="2" style="width:120px;">Ghi chú</th>
+        </tr>
+        <tr>
+          <th style="width:110px;">Số lượng DVKT</th>
+          <th style="width:130px;">Thành tiền</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in res.rows %}
+        <tr>
+          <td class="ctr">{{ row.stt }}</td>
+          <td>{{ row.ten_dvkt }}</td>
+          <td class="num">{{ '{:,.0f}'.format(row.don_gia or 0).replace(',', '.') }}</td>
+          <td class="ctr">{{ (row.sl|int if row.sl == row.sl|int else row.sl) if row.sl else '' }}</td>
+          <td class="num">{{ '{:,.0f}'.format(row.tt).replace(',', '.') if row.tt else '' }}</td>
+          <td></td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="ctr" style="font-style:italic; padding:14px;">Không có dữ liệu dịch vụ kỹ thuật trong kỳ báo cáo</td>
+        </tr>
+        {% endfor %}
+        <tr style="font-weight:bold;">
+          <td colspan="3" style="text-align:right;">Tổng cộng:</td>
+          <td class="ctr">{{ (res.total_qty|int if res.total_qty == res.total_qty|int else res.total_qty) if res.total_qty else 0 }}</td>
+          <td class="num">{{ '{:,.0f}'.format(res.grand_total or 0).replace(',', '.') }}</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td colspan="6" style="font-style:italic;">
+            <strong>Bằng chữ:</strong> {{ res.grand_total_words }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="sigs">
+      <div>
+        <div>&nbsp;</div>
+        <div class="sig-role">Người lập</div>
+        <div style="font-weight:bold;">{{ user.ho_ten if user and user.ho_ten and user.ho_ten.strip().lower() != 'quản trị hệ thống' else '' }}</div>
+      </div>
+      <div>
+        <div>&nbsp;</div>
+        <div class="sig-role">Trợ lý (CN) Quân y</div>
+        <div></div>
+      </div>
+      <div>
+        <div style="font-style:italic;">{{ (province + ', ') if province else '' }}ngày {{ ngay_str }} tháng {{ thang_str }} năm {{ nam_str }}</div>
+        <div class="sig-role">THỦ TRƯỞNG</div>
+        <div></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

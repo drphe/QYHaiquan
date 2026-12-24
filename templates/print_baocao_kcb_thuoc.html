@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Thống kê khám bệnh, cấp thuốc hàng ngày</title>
+  <style>
+    @page { size: A4 landscape; margin: 8mm 9mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Times New Roman", Times, serif; font-size: 11px; color: #000; background: #e2e8f0; }
+    .toolbar { text-align: center; padding: 10px; background: #0c4a6e; color: #fff; }
+    .toolbar button { padding: 6px 16px; margin: 0 4px; font-size: 13px; cursor: pointer; border-radius: 3px; border: 1px solid #fff; background: #0284c7; color: #fff; font-weight: 600; }
+    .toolbar button.sec { background: #e2e8f0; color: #0f172a; border-color: #94a3b8; }
+    .sheet { width: 279mm; min-height: 192mm; margin: 12px auto; padding: 7mm 8mm; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,0.18); }
+    .hdr { display: flex; justify-content: space-between; text-align: center; font-size: 11.5px; margin-bottom: 6px; }
+    .title { text-align: center; font-weight: bold; font-size: 15px; margin: 6px 0 4px 0; text-transform: uppercase; }
+    .sub { text-align: center; font-style: italic; font-size: 11.5px; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    th, td { border: 1px solid #000; padding: 4px 5px; vertical-align: top; }
+    th { text-align: center; font-weight: bold; background: #f8fafc; vertical-align: middle; }
+    .grp td { font-weight: bold; background: #f1f5f9; }
+    .ctr { text-align: center; }
+    .sigs { display: grid; grid-template-columns: 1fr 1fr; text-align: center; margin-top: 16px; font-size: 11.5px; }
+    .sig-role { font-weight: bold; margin-bottom: 46px; }
+    @media print { body { background: #fff; } .toolbar { display: none; } .sheet { width: auto; min-height: auto; margin: 0; padding: 0; box-shadow: none; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button onclick="window.print()">🖨 In báo cáo (A4 ngang)</button>
+    <button class="sec" onclick="window.close()">Đóng</button>
+  </div>
+  <div class="sheet">
+    <div class="hdr">
+      <div>
+        <div>{{ (cfg.ten_don_vi_ql if cfg and cfg.ten_don_vi_ql else '') | upper }}</div>
+        <div style="font-weight:bold; text-decoration:underline;">{{ (cfg.ten_don_vi if cfg and cfg.ten_don_vi else 'QUÂN Y ĐƠN VỊ') | upper }}</div>
+      </div>
+      <div>
+        <div style="font-weight:bold;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+        <div style="font-weight:bold; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+      </div>
+    </div>
+
+    <div class="title">THỐNG KÊ KHÁM BỆNH, CẤP THUỐC HÀNG NGÀY</div>
+    <div class="sub">
+      {% if res.from_date and res.to_date %}Từ ngày {{ res.from_date }} đến ngày {{ res.to_date }}{% elif res.from_date %}Từ ngày {{ res.from_date }}{% elif res.to_date %}Đến ngày {{ res.to_date }}{% endif %}
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th rowspan="2" style="width:32px;">STT</th>
+          <th rowspan="2" style="width:155px;">Họ và tên<br>Tuổi<br>Cấp bậc - Chức vụ<br>Đơn vị</th>
+          <th rowspan="2" style="min-width:190px;">Triệu chứng và chẩn đoán</th>
+          <th rowspan="2" style="width:40px;">Lần khám</th>
+          <th rowspan="2" style="min-width:170px;">Tên thuốc và<br>phương pháp điều trị</th>
+          <th colspan="2">Số lượng thuốc cấp</th>
+          <th rowspan="2" style="width:68px;">Ký nhận</th>
+          <th rowspan="2" style="width:76px;">Kết quả</th>
+        </tr>
+        <tr>
+          <th style="width:48px;">Đ.vị tính</th>
+          <th style="width:46px;">SL</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for g in res.groups %}
+        <tr class="grp"><td colspan="9">{{ g.label }}</td></tr>
+        {% for it in g.items %}
+        <tr>
+          <td class="ctr">{{ it.stt }}</td>
+          <td>
+            <strong>{{ it.ho_ten_bn }}</strong>{% if it.tuoi %} ({{ it.tuoi }}t){% endif %}<br>
+            {% if it.cap_bac or it.chuc_vu %}{{ it.cap_bac }}{% if it.cap_bac and it.chuc_vu %} - {% endif %}{{ it.chuc_vu }}<br>{% endif %}
+            {% if it.don_vi_bn %}{{ it.don_vi_bn }}{% endif %}
+          </td>
+          <td style="white-space:pre-line;">{{ it.trieu_chung_cd }}</td>
+          <td class="ctr">{{ it.lan_kham }}</td>
+          <td>
+            {% for t in it.thuoc %}
+            <div>- {{ t.ten_thuoc }}{% if t.cach_dung %} <i>({{ t.cach_dung }})</i>{% endif %}</div>
+            {% endfor %}
+          </td>
+          <td class="ctr">
+            {% for t in it.thuoc %}
+            <div>{{ t.dvt }}</div>
+            {% endfor %}
+          </td>
+          <td class="ctr">
+            {% for t in it.thuoc %}
+            <div>{{ t.so_luong|int if t.so_luong == t.so_luong|int else t.so_luong }}</div>
+            {% endfor %}
+          </td>
+          <td></td>
+          <td></td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr><td colspan="9" class="ctr" style="font-style:italic; padding:14px;">Không có dữ liệu khám bệnh, cấp thuốc trong khoảng thời gian đã chọn</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="sigs">
+      <div>
+        <div>&nbsp;</div>
+        <div class="sig-role">Người lập</div>
+        <div style="font-weight:bold;">{{ user.ho_ten if user and user.ho_ten and user.ho_ten.strip().lower() != 'quản trị hệ thống' else '' }}</div>
+      </div>
+      <div>
+        <div style="font-style:italic;">{{ (province + ', ') if province else '' }}ngày {{ ngay_str }} tháng {{ thang_str }} năm {{ nam_str }}</div>
+        <div class="sig-role">PHỤ TRÁCH QUÂN Y</div>
+        <div></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
