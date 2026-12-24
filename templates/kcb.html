@@ -30,7 +30,7 @@
   <!-- CỘT PHẢI: HỒ SƠ KCB -->
   <div class="card" style="padding:14px;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <h3 style="margin:0; color:#0c4a6e;">ĐĂNG KÝ KHÁM CHỮA BỆNH & KÊ ĐƠN</h3>
+      <h3 style="margin:0; color:#0c4a6e;">ĐĂNG KÝ KHÁM CHỮA BỆNH & KÊ THUỐC, VẬT TƯ</h3>
       <div style="display:flex; align-items:center; gap:10px;">
         <label style="font-size:12.5px; font-weight:600; color:#0369a1;">Mã KCB:
           <input id="bn_ma_kcb" readonly style="width:145px; font-weight:700; color:#0c4a6e; background:#f0f9ff; border-color:#7dd3fc; text-align:center;" placeholder="Tự động tạo">
@@ -93,17 +93,23 @@
         <thead><tr><th>Dịch vụ kỹ thuật</th><th style="width:70px;">ĐVT</th><th style="width:65px;">SL</th><th style="width:100px;">Đơn giá</th><th style="width:110px;">Thành tiền</th><th style="width:45px;">Xóa</th></tr></thead>
         <tbody id="kcb_dvkt_body"></tbody>
       </table>
-      <button type="button" class="btn btn-secondary" style="margin-top:6px;" onclick="addDvktRow()">+ Thêm DVKT</button>
+      <div style="display:flex; gap:8px; margin-top:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary" onclick="addDvktRow()">+ Thêm DVKT</button>
+        <button type="button" class="btn" style="background:#0d9488; border-color:#0f766e;" onclick="openDvktMauModal()">📋 Danh mục mẫu</button>
+      </div>
     </fieldset>
 
-    <!-- KHU VỰC KÊ ĐƠN -->
+    <!-- KHU VỰC KÊ THUỐC, VẬT TƯ -->
     <fieldset style="border:1px solid #cbd5e1; border-radius:4px; padding:10px; margin-bottom:12px;">
-      <legend style="font-weight:700; color:#0369a1; padding:0 6px;">4. Kê đơn thuốc</legend>
+      <legend style="font-weight:700; color:#0369a1; padding:0 6px;">4. Kê thuốc, vật tư</legend>
       <table style="margin-top:0;">
-        <thead><tr><th>Tên thuốc</th><th>Cách dùng</th><th style="width:70px;">ĐVT</th><th style="width:65px;">SL</th><th style="width:100px;">Đơn giá</th><th style="width:110px;">Thành tiền</th><th style="width:45px;">Xóa</th></tr></thead>
+        <thead><tr><th style="width:102px;">Loại</th><th>Tên thuốc / vật tư / trang bị</th><th>Cách dùng</th><th style="width:70px;">ĐVT</th><th style="width:65px;">SL</th><th style="width:100px;">Đơn giá</th><th style="width:110px;">Thành tiền</th><th style="width:45px;">Xóa</th></tr></thead>
         <tbody id="kcb_thuoc_body"></tbody>
       </table>
-      <button type="button" class="btn btn-secondary" style="margin-top:6px;" onclick="addThuocRow()">+ Thêm thuốc</button>
+      <div style="display:flex; gap:8px; margin-top:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary" onclick="addThuocRow()">+ Thêm thuốc, vật tư</button>
+        <button type="button" class="btn" style="background:#0d9488; border-color:#0f766e;" onclick="openThuocMauModal()">📋 Đơn thuốc mẫu</button>
+      </div>
     </fieldset>
 
     <div style="text-align:right; font-weight:700; font-size:15px; margin-bottom:10px; color:#0c4a6e;">
@@ -192,6 +198,107 @@
     <div style="padding:10px 14px; background:#f1f5f9; display:flex; justify-content:flex-end; gap:8px;">
       <button type="button" class="btn btn-success" onclick="applyIcdSelection()">Áp dụng</button>
       <button type="button" class="btn btn-secondary" onclick="closeIcdModal()">Đóng</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- POPUP ĐƠN THUỐC MẪU -->
+<div id="thuocMauModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.5); z-index:1000; align-items:center; justify-content:center;">
+  <div style="background:#fff; border-radius:6px; width:95%; max-width:980px; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 12px 32px rgba(0,0,0,0.25); overflow:hidden;">
+    <div style="background:#0c4a6e; color:#fff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; font-weight:700;">
+      <span>ĐƠN THUỐC MẪU THEO BỆNH</span>
+      <button type="button" onclick="closeThuocMauModal()" style="background:transparent; border:none; color:#fff; font-size:18px; cursor:pointer;">✕</button>
+    </div>
+    <div style="padding:12px; display:grid; grid-template-columns: 310px 1fr; gap:12px; overflow:auto; flex:1;">
+      <!-- DS mẫu bên trái -->
+      <div style="border-right:1px solid #cbd5e1; padding-right:10px; display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; gap:6px;">
+          <input id="tm_search" placeholder="Tìm tên bệnh..." style="width:100%;" oninput="loadThuocMauList()">
+          <button type="button" class="btn btn-success" style="white-space:nowrap; padding:5px 9px;" onclick="newThuocMau()">+ Mới</button>
+        </div>
+        <div id="tm_list" style="max-height:56vh; overflow:auto; border:1px solid #cbd5e1; border-radius:3px;"></div>
+      </div>
+      <!-- Form chi tiết bên phải -->
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <input type="hidden" id="tm_id">
+        <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:8px;">
+          <label>Tên bệnh / Tên đơn thuốc mẫu *<input id="tm_ten_benh" style="width:100%;" placeholder="VD: Viêm họng cấp"></label>
+          <label>Ghi chú / Mã ICD<input id="tm_ghi_chu" style="width:100%;" placeholder="VD: J02"></label>
+        </div>
+        <div style="max-height:42vh; overflow:auto; border:1px solid #cbd5e1;">
+          <table style="margin-top:0; font-size:12px;">
+            <thead>
+              <tr>
+                <th style="width:95px;">Loại</th>
+                <th>Tên thuốc, hàm lượng</th>
+                <th style="width:65px;">ĐVT</th>
+                <th style="width:62px;">SL</th>
+                <th>Cách dùng</th>
+                <th style="width:38px;">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="tm_items_tbody"></tbody>
+          </table>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn btn-secondary" onclick="addThuocMauRow()">+ Thêm dòng thuốc</button>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-success" onclick="saveThuocMau()">💾 Lưu mẫu</button>
+            <button type="button" class="btn" onclick="applyCurrentThuocMau()">📥 Áp dụng cho bệnh nhân</button>
+            <button type="button" class="btn btn-secondary" onclick="closeThuocMauModal()">Đóng</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- POPUP DANH MỤC DVKT MẪU -->
+<div id="dvktMauModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.5); z-index:1000; align-items:center; justify-content:center;">
+  <div style="background:#fff; border-radius:6px; width:95%; max-width:900px; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 12px 32px rgba(0,0,0,0.25); overflow:hidden;">
+    <div style="background:#0c4a6e; color:#fff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; font-weight:700;">
+      <span>DANH MỤC DVKT MẪU</span>
+      <button type="button" onclick="closeDvktMauModal()" style="background:transparent; border:none; color:#fff; font-size:18px; cursor:pointer;">✕</button>
+    </div>
+    <div style="padding:12px; display:grid; grid-template-columns: 300px 1fr; gap:12px; overflow:auto; flex:1;">
+      <!-- DS mẫu bên trái -->
+      <div style="border-right:1px solid #cbd5e1; padding-right:10px; display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; gap:6px;">
+          <input id="dm_search" placeholder="Tìm tên danh mục mẫu..." style="width:100%;" oninput="loadDvktMauList()">
+          <button type="button" class="btn btn-success" style="white-space:nowrap; padding:5px 9px;" onclick="newDvktMau()">+ Mới</button>
+        </div>
+        <div id="dm_list" style="max-height:56vh; overflow:auto; border:1px solid #cbd5e1; border-radius:3px;"></div>
+      </div>
+      <!-- Form chi tiết bên phải -->
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <input type="hidden" id="dm_id">
+        <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:8px;">
+          <label>Tên danh mục mẫu *<input id="dm_ten_mau" style="width:100%;" placeholder="VD: Gói khám nội / Thủ thuật..."></label>
+          <label>Ghi chú<input id="dm_ghi_chu" style="width:100%;" placeholder="Tùy chọn"></label>
+        </div>
+        <div style="max-height:42vh; overflow:auto; border:1px solid #cbd5e1;">
+          <table style="margin-top:0; font-size:12px;">
+            <thead>
+              <tr>
+                <th>Tên dịch vụ kỹ thuật</th>
+                <th style="width:72px;">ĐVT</th>
+                <th style="width:68px;">SL</th>
+                <th style="width:40px;">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="dm_items_tbody"></tbody>
+          </table>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn btn-secondary" onclick="addDvktMauRow()">+ Thêm dòng DVKT</button>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-success" onclick="saveDvktMau()">💾 Lưu mẫu</button>
+            <button type="button" class="btn" onclick="applyCurrentDvktMau()">📥 Áp dụng cho bệnh nhân</button>
+            <button type="button" class="btn btn-secondary" onclick="closeDvktMauModal()">Đóng</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -401,6 +508,13 @@ function fillThuoc(input) {
   const val = input.value.trim().toLowerCase();
   const found = thuocList.find(x => (x.ten_thuoc || '').toLowerCase() === val);
   if (found) {
+    if (found.loai) {
+      const sel = tr.querySelector('.th-loai');
+      const l = found.loai.toLowerCase();
+      if (l.includes('trang bị') || l.includes('trang bi') || l === 'tb') sel.value = 'Trang bị';
+      else if (l.includes('vật tư') || l.includes('vat tu') || l === 'vt') sel.value = 'Vật tư';
+      else sel.value = 'Thuốc';
+    }
     tr.querySelector('.th-cd').value = found.cach_dung || '';
     tr.querySelector('.th-dvt').value = found.dvt || 'Viên';
     tr.querySelector('.th-dg').value = found.don_gia || 0;
@@ -410,19 +524,43 @@ function fillThuoc(input) {
 
 function addDvktRow(item={}) {
   const tr = document.createElement('tr');
+  const isReturned = !!item.da_tra_kq;
+  tr.dataset.id = item.id || '';
+  tr.dataset.kq = item.ket_qua || '';
+  tr.dataset.nth = item.nguoi_thuc_hien || '';
+  tr.dataset.dtk = isReturned ? '1' : '0';
+  const badgeHtml = isReturned
+    ? '<span title="Đã trả kết quả bên Đăng ký DVKT - cần Hủy phiếu bên đó nếu muốn xóa" style="display:inline-block; background:#dcfce7; color:#15803d; font-size:10.5px; font-weight:700; padding:1px 5px; border-radius:3px; margin-left:4px; white-space:nowrap;">Đã trả KQ</span>'
+    : '';
   tr.innerHTML = `
-    <td><input class="dv-ten" style="width:100%;" value="${item.ten_dvkt||''}" list="dvkt_dl" onchange="fillDvkt(this); markDirty();"></td>
-    <td><input class="dv-dvt" style="width:100%;" value="${item.dvt||'Lần'}" oninput="markDirty()"></td>
-    <td><input class="dv-sl" type="number" style="width:100%;" value="${item.so_luong||1}" oninput="calcTotal(); markDirty();"></td>
-    <td><input class="dv-dg" type="number" style="width:100%;" value="${item.don_gia||0}" oninput="calcTotal(); markDirty();"></td>
+    <td>
+      <div style="display:flex; align-items:center;">
+        <input class="dv-ten" style="width:100%;" value="${item.ten_dvkt||''}" list="dvkt_dl" ${isReturned?'readonly':''} onchange="fillDvkt(this); markDirty();">
+        ${badgeHtml}
+      </div>
+    </td>
+    <td><input class="dv-dvt" style="width:100%;" value="${item.dvt||'Lần'}" ${isReturned?'readonly':''} oninput="markDirty()"></td>
+    <td><input class="dv-sl" type="number" style="width:100%;" value="${item.so_luong||1}" ${isReturned?'readonly':''} oninput="calcTotal(); markDirty();"></td>
+    <td><input class="dv-dg" type="number" style="width:100%;" value="${item.don_gia||0}" ${isReturned?'readonly':''} oninput="calcTotal(); markDirty();"></td>
     <td class="dv-tt" style="text-align:right;">0</td>
-    <td><button type="button" class="btn btn-danger" style="padding:2px 6px;" onclick="this.closest('tr').remove(); calcTotal(); markDirty();">x</button></td>`;
+    <td style="text-align:center;"><button type="button" class="btn btn-danger" style="padding:2px 6px; ${isReturned?'opacity:0.4; cursor:not-allowed;':''}" ${isReturned?'disabled title="Vui lòng qua Đăng ký DVKT bấm Hủy phiếu trước khi xóa"':''} onclick="this.closest('tr').remove(); calcTotal(); markDirty();">x</button></td>`;
   document.getElementById('kcb_dvkt_body').appendChild(tr);
   calcTotal();
 }
 function addThuocRow(item={}) {
   const tr = document.createElement('tr');
+  const rawLoai = (item.loai || 'Thuốc').toLowerCase();
+  const selLoai = (rawLoai.includes('trang bị') || rawLoai.includes('trang bi') || rawLoai === 'tb')
+    ? 'Trang bị'
+    : ((rawLoai.includes('vật tư') || rawLoai.includes('vat tu') || rawLoai === 'vt') ? 'Vật tư' : 'Thuốc');
   tr.innerHTML = `
+    <td>
+      <select class="th-loai" style="width:100%;" onchange="markDirty();">
+        <option value="Thuốc" ${selLoai==='Thuốc'?'selected':''}>Thuốc</option>
+        <option value="Vật tư" ${selLoai==='Vật tư'?'selected':''}>Vật tư</option>
+        <option value="Trang bị" ${selLoai==='Trang bị'?'selected':''}>Trang bị</option>
+      </select>
+    </td>
     <td><input class="th-ten" style="width:100%;" value="${item.ten_thuoc||''}" list="thuoc_dl" onchange="fillThuoc(this); markDirty();"></td>
     <td><input class="th-cd" style="width:100%;" value="${item.cach_dung||''}" oninput="markDirty()"></td>
     <td><input class="th-dvt" style="width:100%;" value="${item.dvt||'Viên'}" oninput="markDirty()"></td>
@@ -558,12 +696,17 @@ async function saveKcb() {
     bac_si_ten: document.getElementById('bn_bs').value,
     chan_doan: document.getElementById('bn_cd').value.trim(),
     dvkt: Array.from(document.querySelectorAll('#kcb_dvkt_body tr')).map(tr => ({
+      id: tr.dataset.id ? parseInt(tr.dataset.id) : null,
       ten_dvkt: tr.querySelector('.dv-ten').value,
       dvt: tr.querySelector('.dv-dvt').value,
       so_luong: tr.querySelector('.dv-sl').value,
       don_gia: tr.querySelector('.dv-dg').value,
+      ket_qua: tr.dataset.kq || '',
+      nguoi_thuc_hien: tr.dataset.nth || '',
+      da_tra_kq: tr.dataset.dtk === '1',
     })),
     thuoc: Array.from(document.querySelectorAll('#kcb_thuoc_body tr')).map(tr => ({
+      loai: tr.querySelector('.th-loai').value,
       ten_thuoc: tr.querySelector('.th-ten').value,
       cach_dung: tr.querySelector('.th-cd').value,
       dvt: tr.querySelector('.th-dvt').value,
@@ -707,6 +850,311 @@ async function printChuyenTuyen() {
   if (!ok) return;
   const id = document.getElementById('kcb_id').value;
   window.open(`/kcb/${id}/print/chuyentuyen`, '_blank');
+}
+
+
+// ==================== ĐƠN THUỐC MẪU ====================
+let thuocMauCache = [];
+
+function _escAttr(v) {
+  return String(v ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function openThuocMauModal() {
+  document.getElementById('thuocMauModal').style.display = 'flex';
+  loadThuocMauList();
+  if (!document.getElementById('tm_items_tbody').children.length) newThuocMau();
+}
+function closeThuocMauModal() {
+  document.getElementById('thuocMauModal').style.display = 'none';
+}
+
+async function loadThuocMauList() {
+  const q = (document.getElementById('tm_search').value || '').trim();
+  const rows = await fetch('/api/donthuoc-mau?q=' + encodeURIComponent(q)).then(r => r.json());
+  thuocMauCache = rows || [];
+  const box = document.getElementById('tm_list');
+  if (!thuocMauCache.length) {
+    box.innerHTML = '<div style="padding:14px; text-align:center; color:#64748b; font-size:12.5px;">Chưa có đơn thuốc mẫu nào</div>';
+    return;
+  }
+  box.innerHTML = thuocMauCache.map(m => `
+    <div style="padding:8px 10px; border-bottom:1px solid #e2e8f0; cursor:pointer;" onclick="selectThuocMau(${m.id})">
+      <div style="font-weight:700; color:#0c4a6e; font-size:13px;">${_escAttr(m.ten_benh)}</div>
+      <div style="font-size:11.5px; color:#64748b;">${m.chi_tiet.length} mục${m.ghi_chu ? ' • ' + _escAttr(m.ghi_chu) : ''}</div>
+      <div style="display:flex; gap:5px; margin-top:5px;" onclick="event.stopPropagation()">
+        <button type="button" class="btn" style="padding:2px 7px; font-size:11.5px;" onclick="applyThuocMauById(${m.id})">Áp dụng</button>
+        <button type="button" class="btn btn-secondary" style="padding:2px 7px; font-size:11.5px;" onclick="selectThuocMau(${m.id})">Sửa</button>
+        <button type="button" class="btn btn-danger" style="padding:2px 7px; font-size:11.5px;" onclick="deleteThuocMau(${m.id})">Xóa</button>
+      </div>
+    </div>`).join('');
+}
+
+function newThuocMau() {
+  document.getElementById('tm_id').value = '';
+  document.getElementById('tm_ten_benh').value = '';
+  document.getElementById('tm_ghi_chu').value = '';
+  document.getElementById('tm_items_tbody').innerHTML = '';
+  addThuocMauRow();
+}
+
+function selectThuocMau(id) {
+  const m = thuocMauCache.find(x => x.id === id);
+  if (!m) return;
+  document.getElementById('tm_id').value = m.id;
+  document.getElementById('tm_ten_benh').value = m.ten_benh || '';
+  document.getElementById('tm_ghi_chu').value = m.ghi_chu || '';
+  document.getElementById('tm_items_tbody').innerHTML = '';
+  (m.chi_tiet || []).forEach(addThuocMauRow);
+  if (!m.chi_tiet || !m.chi_tiet.length) addThuocMauRow();
+}
+
+function addThuocMauRow(item = {}) {
+  const tr = document.createElement('tr');
+  const loai = item.loai || 'Thuốc';
+  tr.innerHTML = `
+    <td>
+      <select class="tm-loai" style="width:100%;">
+        <option value="Thuốc" ${loai==='Thuốc'?'selected':''}>Thuốc</option>
+        <option value="Vật tư" ${loai==='Vật tư'?'selected':''}>Vật tư</option>
+        <option value="Trang bị" ${loai==='Trang bị'?'selected':''}>Trang bị</option>
+      </select>
+    </td>
+    <td><input class="tm-ten" style="width:100%;" list="thuoc_dl" value="${_escAttr(item.ten_thuoc || '')}" onchange="fillThuocMauCatalog(this)"></td>
+    <td><input class="tm-dvt" style="width:100%;" value="${_escAttr(item.dvt || 'Viên')}"></td>
+    <td><input class="tm-sl" type="number" step="any" style="width:100%;" value="${_escAttr(item.so_luong ?? 1)}"></td>
+    <td><input class="tm-cd" style="width:100%;" value="${_escAttr(item.cach_dung || '')}"></td>
+    <td style="text-align:center;"><button type="button" class="btn btn-danger" style="padding:2px 6px;" onclick="this.closest('tr').remove()">x</button></td>`;
+  document.getElementById('tm_items_tbody').appendChild(tr);
+}
+
+function fillThuocMauCatalog(input) {
+  const tr = input.closest('tr');
+  const val = input.value.trim().toLowerCase();
+  const found = thuocList.find(x => (x.ten_thuoc || '').toLowerCase() === val);
+  if (found) {
+    if (found.loai) tr.querySelector('.tm-loai').value = found.loai.toLowerCase().includes('trang') ? 'Trang bị' : (found.loai.toLowerCase().includes('vật tư') ? 'Vật tư' : 'Thuốc');
+    if (found.dvt) tr.querySelector('.tm-dvt').value = found.dvt;
+    if (found.cach_dung && !tr.querySelector('.tm-cd').value.trim()) tr.querySelector('.tm-cd').value = found.cach_dung;
+  }
+}
+
+async function saveThuocMau() {
+  const payload = {
+    id: document.getElementById('tm_id').value ? parseInt(document.getElementById('tm_id').value) : null,
+    ten_benh: document.getElementById('tm_ten_benh').value.trim(),
+    ghi_chu: document.getElementById('tm_ghi_chu').value.trim(),
+    chi_tiet: Array.from(document.querySelectorAll('#tm_items_tbody tr')).map(tr => ({
+      loai: tr.querySelector('.tm-loai').value,
+      ten_thuoc: tr.querySelector('.tm-ten').value.trim(),
+      dvt: tr.querySelector('.tm-dvt').value.trim(),
+      so_luong: tr.querySelector('.tm-sl').value || 1,
+      cach_dung: tr.querySelector('.tm-cd').value.trim(),
+    })).filter(x => x.ten_thuoc),
+  };
+  if (!payload.ten_benh) { alert('Vui lòng nhập tên bệnh / tên đơn thuốc mẫu!'); return; }
+  const res = await fetch('/api/donthuoc-mau', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+  });
+  if (!res.ok) { const e = await res.json().catch(()=>({})); alert(e.detail || 'Lỗi lưu đơn thuốc mẫu!'); return; }
+  const data = await res.json();
+  document.getElementById('tm_id').value = data.id;
+  alert('Đã lưu đơn thuốc mẫu!');
+  await loadThuocMauList();
+}
+
+async function deleteThuocMau(id) {
+  if (!confirm('Xóa đơn thuốc mẫu này?')) return;
+  await fetch('/api/donthuoc-mau/' + id, { method: 'DELETE' });
+  if (document.getElementById('tm_id').value == id) newThuocMau();
+  loadThuocMauList();
+}
+
+function applyThuocRows(rows) {
+  if (isLocked) { alert('Hồ sơ đang bị khóa, không thể thêm thuốc!'); return; }
+  let count = 0;
+  (rows || []).forEach(it => {
+    const ten = (it.ten_thuoc || '').trim();
+    if (!ten) return;
+    const found = thuocList.find(x => (x.ten_thuoc || '').toLowerCase() === ten.toLowerCase());
+    addThuocRow({
+      loai: it.loai || (found && found.loai) || 'Thuốc',
+      ten_thuoc: ten,
+      cach_dung: it.cach_dung || (found && found.cach_dung) || '',
+      dvt: it.dvt || (found && found.dvt) || 'Viên',
+      so_luong: it.so_luong ?? 1,
+      don_gia: found ? (found.don_gia || 0) : 0,
+    });
+    count++;
+  });
+  if (count) {
+    markDirty();
+    calcTotal();
+    closeThuocMauModal();
+    alert(`Đã áp dụng ${count} mục từ đơn thuốc mẫu!`);
+  } else {
+    alert('Đơn thuốc mẫu chưa có dòng thuốc nào!');
+  }
+}
+
+function applyThuocMauById(id) {
+  const m = thuocMauCache.find(x => x.id === id);
+  if (m) applyThuocRows(m.chi_tiet);
+}
+
+function applyCurrentThuocMau() {
+  const rows = Array.from(document.querySelectorAll('#tm_items_tbody tr')).map(tr => ({
+    loai: tr.querySelector('.tm-loai').value,
+    ten_thuoc: tr.querySelector('.tm-ten').value.trim(),
+    dvt: tr.querySelector('.tm-dvt').value.trim(),
+    so_luong: tr.querySelector('.tm-sl').value || 1,
+    cach_dung: tr.querySelector('.tm-cd').value.trim(),
+  })).filter(x => x.ten_thuoc);
+  applyThuocRows(rows);
+}
+
+// ==================== DANH MỤC DVKT MẪU ====================
+let dvktMauCache = [];
+
+function openDvktMauModal() {
+  document.getElementById('dvktMauModal').style.display = 'flex';
+  loadDvktMauList();
+  if (!document.getElementById('dm_items_tbody').children.length) newDvktMau();
+}
+function closeDvktMauModal() {
+  document.getElementById('dvktMauModal').style.display = 'none';
+}
+
+async function loadDvktMauList() {
+  const q = (document.getElementById('dm_search').value || '').trim();
+  const rows = await fetch('/api/dvkt-mau?q=' + encodeURIComponent(q)).then(r => r.json());
+  dvktMauCache = rows || [];
+  const box = document.getElementById('dm_list');
+  if (!dvktMauCache.length) {
+    box.innerHTML = '<div style="padding:14px; text-align:center; color:#64748b; font-size:12.5px;">Chưa có danh mục DVKT mẫu nào</div>';
+    return;
+  }
+  box.innerHTML = dvktMauCache.map(m => `
+    <div style="padding:8px 10px; border-bottom:1px solid #e2e8f0; cursor:pointer;" onclick="selectDvktMau(${m.id})">
+      <div style="font-weight:700; color:#0c4a6e; font-size:13px;">${_escAttr(m.ten_mau)}</div>
+      <div style="font-size:11.5px; color:#64748b;">${m.chi_tiet.length} kỹ thuật${m.ghi_chu ? ' • ' + _escAttr(m.ghi_chu) : ''}</div>
+      <div style="display:flex; gap:5px; margin-top:5px;" onclick="event.stopPropagation()">
+        <button type="button" class="btn" style="padding:2px 7px; font-size:11.5px;" onclick="applyDvktMauById(${m.id})">Áp dụng</button>
+        <button type="button" class="btn btn-secondary" style="padding:2px 7px; font-size:11.5px;" onclick="selectDvktMau(${m.id})">Sửa</button>
+        <button type="button" class="btn btn-danger" style="padding:2px 7px; font-size:11.5px;" onclick="deleteDvktMau(${m.id})">Xóa</button>
+      </div>
+    </div>`).join('');
+}
+
+function newDvktMau() {
+  document.getElementById('dm_id').value = '';
+  document.getElementById('dm_ten_mau').value = '';
+  document.getElementById('dm_ghi_chu').value = '';
+  document.getElementById('dm_items_tbody').innerHTML = '';
+  addDvktMauRow();
+}
+
+function selectDvktMau(id) {
+  const m = dvktMauCache.find(x => x.id === id);
+  if (!m) return;
+  document.getElementById('dm_id').value = m.id;
+  document.getElementById('dm_ten_mau').value = m.ten_mau || '';
+  document.getElementById('dm_ghi_chu').value = m.ghi_chu || '';
+  document.getElementById('dm_items_tbody').innerHTML = '';
+  (m.chi_tiet || []).forEach(addDvktMauRow);
+  if (!m.chi_tiet || !m.chi_tiet.length) addDvktMauRow();
+}
+
+function addDvktMauRow(item = {}) {
+  const tr = document.createElement('tr');
+  tr.dataset.ma = item.ma_dvkt || '';
+  tr.innerHTML = `
+    <td><input class="dm-ten" style="width:100%;" list="dvkt_dl" value="${_escAttr(item.ten_dvkt || '')}" onchange="fillDvktMauCatalog(this)"></td>
+    <td><input class="dm-dvt" style="width:100%;" value="${_escAttr(item.dvt || 'Lần')}"></td>
+    <td><input class="dm-sl" type="number" step="any" style="width:100%;" value="${_escAttr(item.so_luong ?? 1)}"></td>
+    <td style="text-align:center;"><button type="button" class="btn btn-danger" style="padding:2px 6px;" onclick="this.closest('tr').remove()">x</button></td>`;
+  document.getElementById('dm_items_tbody').appendChild(tr);
+}
+
+function fillDvktMauCatalog(input) {
+  const tr = input.closest('tr');
+  const val = input.value.trim().toLowerCase();
+  const found = dvktList.find(x => (x.ten_dvkt || '').toLowerCase() === val);
+  if (found) {
+    tr.dataset.ma = found.ma_dvkt || '';
+    if (found.dvt) tr.querySelector('.dm-dvt').value = found.dvt;
+  }
+}
+
+async function saveDvktMau() {
+  const payload = {
+    id: document.getElementById('dm_id').value ? parseInt(document.getElementById('dm_id').value) : null,
+    ten_mau: document.getElementById('dm_ten_mau').value.trim(),
+    ghi_chu: document.getElementById('dm_ghi_chu').value.trim(),
+    chi_tiet: Array.from(document.querySelectorAll('#dm_items_tbody tr')).map(tr => ({
+      ma_dvkt: tr.dataset.ma || '',
+      ten_dvkt: tr.querySelector('.dm-ten').value.trim(),
+      dvt: tr.querySelector('.dm-dvt').value.trim(),
+      so_luong: tr.querySelector('.dm-sl').value || 1,
+    })).filter(x => x.ten_dvkt),
+  };
+  if (!payload.ten_mau) { alert('Vui lòng nhập tên danh mục DVKT mẫu!'); return; }
+  const res = await fetch('/api/dvkt-mau', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+  });
+  if (!res.ok) { const e = await res.json().catch(()=>({})); alert(e.detail || 'Lỗi lưu danh mục mẫu!'); return; }
+  const data = await res.json();
+  document.getElementById('dm_id').value = data.id;
+  alert('Đã lưu danh mục DVKT mẫu!');
+  await loadDvktMauList();
+}
+
+async function deleteDvktMau(id) {
+  if (!confirm('Xóa danh mục DVKT mẫu này?')) return;
+  await fetch('/api/dvkt-mau/' + id, { method: 'DELETE' });
+  if (document.getElementById('dm_id').value == id) newDvktMau();
+  loadDvktMauList();
+}
+
+function applyDvktRows(rows) {
+  if (isLocked) { alert('Hồ sơ đang bị khóa, không thể thêm DVKT!'); return; }
+  let count = 0;
+  (rows || []).forEach(it => {
+    const ten = (it.ten_dvkt || '').trim();
+    if (!ten) return;
+    const found = dvktList.find(x => (x.ten_dvkt || '').toLowerCase() === ten.toLowerCase());
+    addDvktRow({
+      ma_dvkt: it.ma_dvkt || (found && found.ma_dvkt) || '',
+      ten_dvkt: ten,
+      dvt: it.dvt || (found && found.dvt) || 'Lần',
+      so_luong: it.so_luong ?? 1,
+      don_gia: found ? (found.don_gia || 0) : 0,
+    });
+    count++;
+  });
+  if (count) {
+    markDirty();
+    calcTotal();
+    closeDvktMauModal();
+    alert(`Đã áp dụng ${count} kỹ thuật từ danh mục mẫu!`);
+  } else {
+    alert('Danh mục mẫu chưa có kỹ thuật nào!');
+  }
+}
+
+function applyDvktMauById(id) {
+  const m = dvktMauCache.find(x => x.id === id);
+  if (m) applyDvktRows(m.chi_tiet);
+}
+
+function applyCurrentDvktMau() {
+  const rows = Array.from(document.querySelectorAll('#dm_items_tbody tr')).map(tr => ({
+    ma_dvkt: tr.dataset.ma || '',
+    ten_dvkt: tr.querySelector('.dm-ten').value.trim(),
+    dvt: tr.querySelector('.dm-dvt').value.trim(),
+    so_luong: tr.querySelector('.dm-sl').value || 1,
+  })).filter(x => x.ten_dvkt);
+  applyDvktRows(rows);
 }
 
 initData();

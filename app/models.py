@@ -12,6 +12,9 @@ class DonViConfig(Base):
     ten_don_vi = Column(String(255), default="Phòng Quân y - Đơn vị")
     dia_chi = Column(String(255), default="")
     logo_url = Column(String(255), default="")
+    app_author = Column(String(255), default="Bs. Nguyễn Văn Phê")
+    app_phone = Column(String(100), default="")
+    app_version = Column(String(50), default="1.0.0")
 
 class PhongBanTrucThuoc(Base):
     __tablename__ = "phong_ban_truc_thuoc"
@@ -170,6 +173,7 @@ class KcbThuocCT(Base):
     id = Column(Integer, primary_key=True, index=True)
     dot_kham_id = Column(Integer, ForeignKey("kcb_dot_kham.id"))
     thuoc_id = Column(Integer, nullable=True)
+    loai = Column(String(50), default="Thuốc")
     ten_thuoc = Column(String(255), nullable=False)
     dvt = Column(String(50), default="")
     cach_dung = Column(String(255), default="")
@@ -189,6 +193,9 @@ class KcbDvktCT(Base):
     so_luong = Column(Float, default=1.0)
     don_gia = Column(Float, default=0.0)
     thanh_tien = Column(Float, default=0.0)
+    ket_qua = Column(Text, default="")
+    nguoi_thuc_hien = Column(String(255), default="")
+    da_tra_kq = Column(Boolean, default=False)
     dot_kham = relationship("KcbDotKham", back_populates="dvkt_ct")
 
 
@@ -209,3 +216,44 @@ class CanBoNhanVien(Base):
     the_tu = Column(String(20), default="")
     the_den = Column(String(20), default="")
     ma_noi_dk_kcb = Column(String(50), default="")
+
+
+class DonThuocMau(Base):
+    __tablename__ = "don_thuoc_mau"
+    id = Column(Integer, primary_key=True, index=True)
+    ten_benh = Column(String(255), nullable=False, index=True)
+    ghi_chu = Column(Text, default="")
+    created_at = Column(DateTime, default=datetime.now)
+    chi_tiet = relationship("DonThuocMauCT", back_populates="mau", cascade="all, delete-orphan")
+
+
+class DonThuocMauCT(Base):
+    __tablename__ = "don_thuoc_mau_ct"
+    id = Column(Integer, primary_key=True, index=True)
+    mau_id = Column(Integer, ForeignKey("don_thuoc_mau.id"))
+    loai = Column(String(50), default="Thuốc")
+    ten_thuoc = Column(String(255), nullable=False)
+    dvt = Column(String(50), default="Viên")
+    so_luong = Column(Float, default=1.0)
+    cach_dung = Column(String(255), default="")
+    mau = relationship("DonThuocMau", back_populates="chi_tiet")
+
+
+class DvktMau(Base):
+    __tablename__ = "dvkt_mau"
+    id = Column(Integer, primary_key=True, index=True)
+    ten_mau = Column(String(255), nullable=False, index=True)
+    ghi_chu = Column(Text, default="")
+    created_at = Column(DateTime, default=datetime.now)
+    chi_tiet = relationship("DvktMauCT", back_populates="mau", cascade="all, delete-orphan")
+
+
+class DvktMauCT(Base):
+    __tablename__ = "dvkt_mau_ct"
+    id = Column(Integer, primary_key=True, index=True)
+    mau_id = Column(Integer, ForeignKey("dvkt_mau.id"))
+    ma_dvkt = Column(String(100), default="")
+    ten_dvkt = Column(String(255), nullable=False)
+    dvt = Column(String(50), default="Lần")
+    so_luong = Column(Float, default=1.0)
+    mau = relationship("DvktMau", back_populates="chi_tiet")

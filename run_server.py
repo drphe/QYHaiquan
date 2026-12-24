@@ -2,6 +2,7 @@ import sys
 import os
 import socket
 import threading
+import time
 import webbrowser
 import uvicorn
 
@@ -55,11 +56,23 @@ def show_already_running_alert():
 
 def is_port_in_use(host="127.0.0.1", port=PORT) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.5)
+        s.settimeout(0.2)
         return s.connect_ex((host, port)) == 0
 
 def open_browser(icon=None, item=None):
     webbrowser.open(URL)
+
+def wait_and_open_browser(timeout=30.0, interval=0.2):
+    """Chờ cổng máy chủ thực sự mở (lắng nghe) rồi mới mở trình duyệt."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if is_port_in_use("127.0.0.1", PORT):
+            # Chờ thêm một nhịp ngắn để Uvicorn sẵn sàng nhận request HTTP đầu tiên
+            time.sleep(0.15)
+            open_browser()
+            return
+        time.sleep(interval)
+    print(f"Cảnh báo: Sau {timeout:.0f}s vẫn chưa thấy cổng {PORT} sẵn sàng.")
 
 def run_uvicorn():
     global server_instance
@@ -103,7 +116,7 @@ if __name__ == "__main__":
 
     t = threading.Thread(target=run_uvicorn, daemon=True)
     t.start()
-    threading.Timer(1.5, open_browser).start()
+    threading.Thread(target=wait_and_open_browser, daemon=True).start()
 
     try:
         import pystray

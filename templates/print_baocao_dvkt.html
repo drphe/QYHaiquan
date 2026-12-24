@@ -9,7 +9,7 @@
     body {
       margin: 0;
       font-family: "Times New Roman", Times, serif;
-      font-size: 12px;
+      font-size: {% if res.group_by == 'staff' and res.staff_list|length > 4 %}10.5px{% else %}11.5px{% endif %};
       color: #000;
       background: #e2e8f0;
     }
@@ -35,7 +35,7 @@
       width: 277mm;
       min-height: 190mm;
       margin: 12px auto;
-      padding: 8mm 10mm;
+      padding: 8mm 8mm;
       background: #fff;
       box-shadow: 0 2px 12px rgba(0,0,0,0.18);
     }
@@ -58,11 +58,10 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12px;
     }
     th, td {
       border: 1px solid #000;
-      padding: 5px 6px;
+      padding: 4px 5px;
     }
     th {
       text-align: center;
@@ -94,8 +93,8 @@
   <div class="sheet">
     <div class="top-hdr">
       <div>
-        <div>{{ (cfg.ten_don_vi_ql if cfg and cfg.ten_don_vi_ql else '') | upper }}</div>
-        <div style="font-weight:bold; text-decoration:underline;">{{ (cfg.ten_don_vi if cfg and cfg.ten_don_vi else 'QUÂN Y ĐƠN VỊ') | upper }}</div>
+        {% if cfg and (cfg.ten_don_vi_ql or '').strip() %}<div>{{ cfg.ten_don_vi_ql.strip() | upper }}</div>{% endif %}
+        <div style="font-weight:bold; text-decoration:underline;">{{ ((cfg.ten_don_vi or '').strip() if cfg and (cfg.ten_don_vi or '').strip() else 'QUÂN Y ĐƠN VỊ') | upper }}</div>
       </div>
       <div>
         <div style="font-weight:bold;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
@@ -108,18 +107,34 @@
       <div>TIỀN DỊCH VỤ KỸ THUẬT {{ res.period_label }}</div>
     </div>
 
+    {% set is_staff = (res.group_by == 'staff' and res.staff_list|length > 0) %}
+    {% set total_cols = (4 + res.staff_list|length * 2) if is_staff else 6 %}
+
     <table>
       <thead>
         <tr>
-          <th rowspan="2" style="width:42px;">Stt</th>
+          <th rowspan="2" style="width:34px;">Stt</th>
           <th rowspan="2">Tên dịch vụ kỹ thuật</th>
-          <th rowspan="2" style="width:130px;">Đơn giá dịch vụ kỹ thuật</th>
-          <th colspan="2">Tổng</th>
-          <th rowspan="2" style="width:120px;">Ghi chú</th>
+          <th rowspan="2" style="width:88px;">Đơn giá dịch vụ kỹ thuật</th>
+          {% if is_staff %}
+            {% for s in res.staff_list %}
+            <th colspan="2">{{ s }}</th>
+            {% endfor %}
+          {% else %}
+            <th colspan="2">Tổng</th>
+          {% endif %}
+          <th rowspan="2" style="width:72px;">Ghi chú</th>
         </tr>
         <tr>
-          <th style="width:110px;">Số lượng DVKT</th>
-          <th style="width:130px;">Thành tiền</th>
+          {% if is_staff %}
+            {% for s in res.staff_list %}
+            <th style="width:52px;">Số lượng DVKT</th>
+            <th style="width:78px;">Thành tiền</th>
+            {% endfor %}
+          {% else %}
+            <th style="width:110px;">Số lượng DVKT</th>
+            <th style="width:130px;">Thành tiền</th>
+          {% endif %}
         </tr>
       </thead>
       <tbody>
@@ -128,23 +143,49 @@
           <td class="ctr">{{ row.stt }}</td>
           <td>{{ row.ten_dvkt }}</td>
           <td class="num">{{ '{:,.0f}'.format(row.don_gia or 0).replace(',', '.') }}</td>
-          <td class="ctr">{{ (row.sl|int if row.sl == row.sl|int else row.sl) if row.sl else '' }}</td>
-          <td class="num">{{ '{:,.0f}'.format(row.tt).replace(',', '.') if row.tt else '' }}</td>
+          {% if is_staff %}
+            {% for s in res.staff_list %}
+              {% set info = row.by_staff.get(s) %}
+              <td class="ctr">{{ (info.sl|int if info.sl == info.sl|int else info.sl) if info and info.sl else '' }}</td>
+              <td class="num">{{ '{:,.0f}'.format(info.tt).replace(',', '.') if info and info.tt else '' }}</td>
+            {% endfor %}
+          {% else %}
+            <td class="ctr">{{ (row.sl|int if row.sl == row.sl|int else row.sl) if row.sl else '' }}</td>
+            <td class="num">{{ '{:,.0f}'.format(row.tt).replace(',', '.') if row.tt else '' }}</td>
+          {% endif %}
           <td></td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="6" class="ctr" style="font-style:italic; padding:14px;">Không có dữ liệu dịch vụ kỹ thuật trong kỳ báo cáo</td>
+          <td colspan="{{ total_cols }}" class="ctr" style="font-style:italic; padding:14px;">Không có dữ liệu dịch vụ kỹ thuật đã trả kết quả trong kỳ báo cáo</td>
         </tr>
         {% endfor %}
+
+        {% if is_staff %}
+        <tr style="font-weight:bold;">
+          <td colspan="3" class="ctr">Cộng:</td>
+          {% for s in res.staff_list %}
+          <td></td>
+          <td class="num">{{ '{:,.0f}'.format(res.staff_totals.get(s, 0)).replace(',', '.') }}</td>
+          {% endfor %}
+          <td></td>
+        </tr>
+        <tr style="font-weight:bold;">
+          <td colspan="3" class="ctr">Tổng cộng:</td>
+          <td colspan="{{ res.staff_list|length * 2 }}" class="ctr">{{ '{:,.0f}'.format(res.grand_total or 0).replace(',', '.') }}</td>
+          <td></td>
+        </tr>
+        {% else %}
         <tr style="font-weight:bold;">
           <td colspan="3" style="text-align:right;">Tổng cộng:</td>
           <td class="ctr">{{ (res.total_qty|int if res.total_qty == res.total_qty|int else res.total_qty) if res.total_qty else 0 }}</td>
           <td class="num">{{ '{:,.0f}'.format(res.grand_total or 0).replace(',', '.') }}</td>
           <td></td>
         </tr>
+        {% endif %}
+
         <tr>
-          <td colspan="6" style="font-style:italic;">
+          <td colspan="{{ total_cols }}" style="font-style:italic;">
             <strong>Bằng chữ:</strong> {{ res.grand_total_words }}
           </td>
         </tr>

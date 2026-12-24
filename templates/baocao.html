@@ -88,11 +88,18 @@
           <input id="dv_year" type="number" style="width:100%;">
         </label>
         <label>Bác sĩ (tùy chọn)<input id="dv_bs" placeholder="Tất cả bác sĩ" list="bc_bs_list" style="width:100%;"></label>
+        <label>Kiểu thống kê
+          <select id="dv_group_by" style="width:100%;" onchange="loadDvktReport()">
+            <option value="all">Tất cả</option>
+            <option value="staff">Theo nhân viên thực hiện</option>
+          </select>
+        </label>
       </div>
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
         <button type="button" class="btn" onclick="loadDvktReport()">📊 Xem báo cáo</button>
         <button type="button" class="btn btn-success" onclick="exportDvktReport()">📤 Xuất Excel</button>
         <button type="button" class="btn btn-secondary" onclick="printDvktReport()">🖨 In báo cáo (A4 ngang)</button>
+        <button type="button" class="btn" style="background:#0d9488; border-color:#0f766e;" onclick="printDvktNhanTien()">🖨 In DS nhận tiền DVKT</button>
       </div>
       <div id="dv_summary" style="font-size:13px; color:#334155; margin-bottom:8px;"></div>
       <div style="overflow-x:auto;">
@@ -227,43 +234,88 @@ function getDvktParams() {
   }
   const bs = document.getElementById('dv_bs').value.trim();
   if (bs) p.set('bac_si', bs);
+  const gbEl = document.getElementById('dv_group_by');
+  if (gbEl) p.set('group_by', gbEl.value || 'all');
   return p;
 }
 
 async function loadDvktReport() {
   const res = await fetch('/api/baocao/dvkt?' + getDvktParams().toString()).then(r => r.json());
-  document.getElementById('dv_summary').innerHTML = `Kỳ: <b>${res.period_label}</b> — Tổng cộng: <b>${Number(res.grand_total || 0).toLocaleString('vi-VN')} đ</b> (${res.grand_total_words})`;
-  document.getElementById('bc_dv_thead').innerHTML = `
-    <tr>
-      <th rowspan="2" style="width:45px;">STT</th>
-      <th rowspan="2">Tên dịch vụ kỹ thuật</th>
-      <th rowspan="2" style="width:120px;">Đơn giá</th>
-      <th colspan="2" style="text-align:center;">Tổng</th>
-    </tr>
-    <tr>
-      <th style="width:100px; text-align:center;">Số lượng DVKT</th>
-      <th style="width:130px; text-align:right;">Thành tiền</th>
-    </tr>`;
-
+  document.getElementById('dv_summary').innerHTML = `Kỳ: <b>${res.period_label}</b> (chỉ tính DVKT đã trả kết quả) — Tổng cộng: <b>${Number(res.grand_total || 0).toLocaleString('vi-VN')} đ</b> (${res.grand_total_words})`;
+  const isStaff = (res.group_by === 'staff' && (res.staff_list || []).length > 0);
+  const thead = document.getElementById('bc_dv_thead');
   const tb = document.getElementById('bc_dv_tbody');
-  if (!res.rows || !res.rows.length) {
-    tb.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:14px;">Không có dữ liệu DVKT trong kỳ đã chọn</td></tr>';
-    return;
+
+  if (isStaff) {
+    const staffCols = res.staff_list || [];
+    thead.innerHTML = `
+      <tr>
+        <th rowspan="2" style="width:40px;">Stt</th>
+        <th rowspan="2" style="min-width:190px;">Tên dịch vụ kỹ thuật</th>
+        <th rowspan="2" style="width:105px; text-align:right;">Đơn giá</th>
+        ${staffCols.map(s => `<th colspan="2" style="text-align:center;">${s}</th>`).join('')}
+      </tr>
+      <tr>
+        ${staffCols.map(() => `<th style="width:72px; text-align:center;">SL DVKT</th><th style="width:105px; text-align:right;">Thành tiền</th>`).join('')}
+      </tr>`;
+    const totalCols = 3 + staffCols.length * 2;
+    if (!res.rows || !res.rows.length) {
+      tb.innerHTML = `<tr><td colspan="${totalCols}" style="text-align:center; color:#64748b; padding:14px;">Không có dữ liệu DVKT đã trả kết quả trong kỳ đã chọn</td></tr>`;
+      return;
+    }
+    let body = res.rows.map(r => `
+      <tr>
+        <td style="text-align:center;">${r.stt}</td>
+        <td>${r.ten_dvkt}</td>
+        <td style="text-align:right;">${Number(r.don_gia || 0).toLocaleString('vi-VN')}</td>
+        ${staffCols.map(s => {
+          const info = (r.by_staff && r.by_staff[s]) ? r.by_staff[s] : null;
+          return `<td style="text-align:center;">${info && info.sl ? info.sl : ''}</td><td style="text-align:right;">${info && info.tt ? Number(info.tt).toLocaleString('vi-VN') : ''}</td>`;
+        }).join('')}
+      </tr>`).join('');
+    body += `<tr style="font-weight:bold; background:#f1f5f9;">
+        <td colspan="3" style="text-align:center;">Cộng:</td>
+        ${staffCols.map(s => `<td></td><td style="text-align:right;">${Number((res.staff_totals && res.staff_totals[s]) || 0).toLocaleString('vi-VN')}</td>`).join('')}
+      </tr>`;
+    body += `<tr style="font-weight:bold; background:#e0f2fe;">
+        <td colspan="3" style="text-align:center;">Tổng cộng:</td>
+        <td colspan="${staffCols.length * 2}" style="text-align:center;">${Number(res.grand_total || 0).toLocaleString('vi-VN')} đ</td>
+      </tr>`;
+    body += `<tr>
+        <td colspan="${totalCols}" style="font-style:italic;"><strong>Bằng chữ:</strong> ${res.grand_total_words}</td>
+      </tr>`;
+    tb.innerHTML = body;
+  } else {
+    thead.innerHTML = `
+      <tr>
+        <th rowspan="2" style="width:45px;">STT</th>
+        <th rowspan="2">Tên dịch vụ kỹ thuật</th>
+        <th rowspan="2" style="width:120px;">Đơn giá</th>
+        <th colspan="2" style="text-align:center;">Tổng</th>
+      </tr>
+      <tr>
+        <th style="width:100px; text-align:center;">Số lượng DVKT</th>
+        <th style="width:130px; text-align:right;">Thành tiền</th>
+      </tr>`;
+    if (!res.rows || !res.rows.length) {
+      tb.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#64748b; padding:14px;">Không có dữ liệu DVKT đã trả kết quả trong kỳ đã chọn</td></tr>';
+      return;
+    }
+    let body = res.rows.map(r => `
+      <tr>
+        <td style="text-align:center;">${r.stt}</td>
+        <td>${r.ten_dvkt}</td>
+        <td style="text-align:right;">${Number(r.don_gia || 0).toLocaleString('vi-VN')}</td>
+        <td style="text-align:center;">${r.sl || ''}</td>
+        <td style="text-align:right;">${r.tt ? Number(r.tt).toLocaleString('vi-VN') : ''}</td>
+      </tr>`).join('');
+    body += `<tr style="font-weight:bold; background:#e0f2fe;">
+        <td colspan="3" style="text-align:right;">Tổng cộng:</td>
+        <td style="text-align:center;">${res.total_qty || 0}</td>
+        <td style="text-align:right;">${Number(res.grand_total || 0).toLocaleString('vi-VN')} đ</td>
+      </tr>`;
+    tb.innerHTML = body;
   }
-  let body = res.rows.map(r => `
-    <tr>
-      <td style="text-align:center;">${r.stt}</td>
-      <td>${r.ten_dvkt}</td>
-      <td style="text-align:right;">${Number(r.don_gia || 0).toLocaleString('vi-VN')}</td>
-      <td style="text-align:center;">${r.sl || ''}</td>
-      <td style="text-align:right;">${r.tt ? Number(r.tt).toLocaleString('vi-VN') : ''}</td>
-    </tr>`).join('');
-  body += `<tr style="font-weight:bold; background:#e0f2fe;">
-      <td colspan="3" style="text-align:right;">Tổng cộng:</td>
-      <td style="text-align:center;">${res.total_qty || 0}</td>
-      <td style="text-align:right;">${Number(res.grand_total || 0).toLocaleString('vi-VN')} đ</td>
-    </tr>`;
-  tb.innerHTML = body;
 }
 
 function exportDvktReport() {
@@ -272,6 +324,10 @@ function exportDvktReport() {
 
 function printDvktReport() {
   window.open('/baocao/dvkt/print?' + getDvktParams().toString(), '_blank');
+}
+
+function printDvktNhanTien() {
+  window.open('/baocao/dvkt/print-nhantien?' + getDvktParams().toString(), '_blank');
 }
 
 function getKcbThuocParams() {

@@ -4,6 +4,7 @@
   <div class="tabs">
     <button class="tab-btn active" onclick="openTab('tab1', this)">Thông tin đơn vị sử dụng</button>
     <button class="tab-btn" onclick="openTab('tab2', this)">Danh mục Cán bộ / Nhân viên</button>
+    <button class="tab-btn" onclick="openTab('tab3', this)">Thông tin phần mềm</button>
   </div>
 
   <!-- TAB 1: THÔNG TIN ĐƠN VỊ -->
@@ -94,6 +95,34 @@
       </div>
     </div>
   </div>
+  <!-- TAB 3: THÔNG TIN PHẦN MỀM -->
+  <div id="tab3" class="tab-pane">
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 960px;">
+      <div style="border:1px solid #cbd5e1; border-top:3px solid #0c4a6e; border-radius:6px; padding:18px; background:#f8fafc;">
+        <h3 style="margin:0 0 12px 0; color:#0c4a6e;">NHÀ SẢN XUẤT</h3>
+        <div style="display:grid; grid-template-columns: 145px 1fr; gap:10px; align-items:center; font-size:13.5px;">
+          <label style="font-weight:600; color:#334155;">Tác giả</label>
+          BS. Nguyễn Văn Phán
+          <label style="font-weight:600; color:#334155;">Số ĐT liên lạc</label>
+          0343873477
+          <label style="font-weight:600; color:#334155;">Phiên bản phần mềm</label>
+          v1.0.0
+        </div>
+      </div>
+
+      <div style="border:1px solid #cbd5e1; border-top:3px solid #0284c7; border-radius:6px; padding:18px; background:#fff;">
+        <h3 style="margin:0 0 12px 0; color:#0c4a6e;">CÁC CHỨC NĂNG CHÍNH</h3>
+        <ul style="margin:0; padding-left:20px; line-height:2; font-size:14px; color:#0f172a;">
+          <li>Đăng ký KCB cho quân nhân</li>
+          <li>Đăng ký thực hiện dịch vụ kỹ thuật</li>
+          <li>Quản lý kho thuốc</li>
+          <li>Quản lý danh sách quân nhân</li>
+          <li>Báo cáo thống kê theo mẫu biểu</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <script>
@@ -114,6 +143,7 @@ async function loadDonVi() {
   document.getElementById('ten_dv').value = res.config.ten_don_vi;
   document.getElementById('dia_chi_dv').value = res.config.dia_chi || '';
   document.getElementById('logo_preview').src = res.config.logo_url || '/static/logo.svg';
+
   const tb = document.getElementById('pb_tbody');
   tb.innerHTML = res.phong_ban.map(p => `
     <tr>
@@ -297,6 +327,12 @@ async function delNv(id) {
   loadNhanVien();
 }
 
+if (!IS_ADMIN) {
+  ['sw_author','sw_phone','sw_version'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.readOnly = true;
+  });
+}
 loadDonVi();
 loadNhanVien();
 </script>

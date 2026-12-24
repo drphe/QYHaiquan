@@ -1,49 +1,194 @@
 {% extends "base.html" %}
-{% block content %}
-<div style="text-align:center; padding: 20px 10px;">
-  <img src="/static/logo.svg" alt="Logo QY Hải Quân" style="width:96px; height:96px; margin-bottom:8px; filter: drop-shadow(0 3px 8px rgba(10,42,94,0.2));">
-  {% if ten_don_vi_ql %}
-    <div style="font-size:20px; color:#475569; text-transform:uppercase; letter-spacing:0.5px; font-weight:600;">{{ ten_don_vi_ql }}</div>
-  {% endif %}
-  <div style="font-size:25px; color:#0369a1; text-transform:uppercase; font-weight:700; margin:2px 0 8px 0;">{{ ten_don_vi }}</div>
-  <p style="color:#64748b; margin:0 0 22px 0; font-size:13px;">Chọn chức năng làm việc</p>
+{% block head %}
+<style>
+  .portal-wrap {
+    max-width: 980px;
+    margin: 18px auto 28px auto;
+    padding: 0 12px;
+    text-align: center;
+  }
+  .portal-hero {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-top: 4px solid #0c4a6e;
+    border-radius: 6px;
+    padding: 26px 24px 22px 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  }
+  .portal-logo-box {
+    width: 102px;
+    height: 102px;
+    margin: 0 auto 12px auto;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid #e0f2fe;
+    box-shadow: 0 4px 14px rgba(12, 74, 110, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 6px;
+  }
+  .portal-logo-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .portal-parent {
+    font-size: 14.5px;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .portal-unit {
+    font-size: 26px;
+    color: #0c4a6e;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    font-weight: 800;
+    margin: 0;
+    line-height: 1.25;
+  }
+  .portal-divider {
+    width: 72px;
+    height: 3px;
+    background: #0284c7;
+    margin: 12px auto 10px auto;
+    border-radius: 2px;
+  }
+  .portal-sub {
+    color: #64748b;
+    font-size: 13.5px;
+    margin: 0;
+  }
+  .portal-section-label {
+    text-align: left;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #475569;
+    margin: 16px 0 8px 2px;
+  }
+  .portal-grid-primary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  .portal-grid-secondary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  .portal-card {
+    text-decoration: none;
+    color: inherit;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-top: 3px solid var(--accent, #0284c7);
+    border-radius: 6px;
+    padding: 18px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 120px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  }
+  .portal-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(12, 74, 110, 0.13);
+    border-color: var(--accent, #0284c7);
+  }
+  .portal-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: var(--accent-bg, #e0f2fe);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+  }
+  .portal-title {
+    font-weight: 700;
+    font-size: 14.5px;
+    color: #0f172a;
+    line-height: 1.3;
+  }
+  .portal-desc {
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.3;
+  }
+  @media (max-width: 780px) {
+    .portal-grid-primary,
+    .portal-grid-secondary {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+</style>
+{% endblock %}
 
-  <div style="display:grid; grid-template-columns: repeat(3, 210px); grid-auto-rows: 1fr; justify-content:center; gap: 14px; max-width: 680px; margin: 0 auto;">
-    <a href="/kcb" style="text-decoration:none; color:inherit; display:block; height:100%;">
-      <div class="card" style="width:100%; height:100%; min-height:108px; padding:16px 12px; margin:0; border-top:3px solid #0284c7; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-        <div style="font-size:26px; margin-bottom:6px;">🩺</div>
-        <div style="font-weight:600; font-size:14px; color:#0c4a6e;">Đăng ký KCB</div>
+{% block content %}
+<div class="portal-wrap">
+  <div class="portal-hero">
+    <div class="portal-logo-box">
+      <img src="{{ logo_url or '/static/logo.svg' }}" alt="Logo đơn vị">
+    </div>
+    {% if ten_don_vi_ql %}
+      <div class="portal-parent">{{ ten_don_vi_ql }}</div>
+    {% endif %}
+    <h1 class="portal-unit">{{ ten_don_vi }}</h1>
+  </div>
+
+  <div class="portal-section-label">Nghiệp vụ chính</div>
+  <div class="portal-grid-primary">
+    <a href="/kcb" class="portal-card" style="--accent:#0284c7; --accent-bg:#e0f2fe;">
+      <div class="portal-icon">🩺</div>
+      <div>
+        <div class="portal-title">Đăng ký KCB</div>
+        <div class="portal-desc">Khám bệnh, kê thuốc, vật tư</div>
       </div>
     </a>
-    <a href="/khothuoc" style="text-decoration:none; color:inherit; display:block; height:100%;">
-      <div class="card" style="width:100%; height:100%; min-height:108px; padding:16px 12px; margin:0; border-top:3px solid #0d9488; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-        <div style="font-size:26px; margin-bottom:6px;">📦</div>
-        <div style="font-weight:600; font-size:14px; color:#0f766e;">Quản lý Kho</div>
+    <a href="/dvkt" class="portal-card" style="--accent:#0d9488; --accent-bg:#ccfbf1;">
+      <div class="portal-icon">🧪</div>
+      <div>
+        <div class="portal-title">Đăng ký DVKT</div>
+        <div class="portal-desc">Thực hiện &amp; trả kết quả KT</div>
       </div>
     </a>
-    <a href="/baocao" style="text-decoration:none; color:inherit; display:block; height:100%;">
-      <div class="card" style="width:100%; height:100%; min-height:108px; padding:16px 12px; margin:0; border-top:3px solid #0369a1; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-        <div style="font-size:26px; margin-bottom:6px;">📊</div>
-        <div style="font-weight:600; font-size:14px; color:#0369a1;">Báo cáo, thống kê</div>
+    <a href="/baocao" class="portal-card" style="--accent:#0369a1; --accent-bg:#e0f2fe;">
+      <div class="portal-icon">📊</div>
+      <div>
+        <div class="portal-title">Báo cáo, thống kê</div>
+        <div class="portal-desc">DVKT, KCB, chuyển tuyến</div>
       </div>
     </a>
-    <a href="/canbo" style="text-decoration:none; color:inherit; display:block; height:100%;">
-      <div class="card" style="width:100%; height:100%; min-height:108px; padding:16px 12px; margin:0; border-top:3px solid #7c3aed; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-        <div style="font-size:26px; margin-bottom:6px;">👥</div>
-        <div style="font-weight:600; font-size:14px; color:#6d28d9;">Danh sách cán bộ, nhân viên</div>
-      </div>
+  </div>
+
+  <div class="portal-section-label">Công cụ &amp; Quản trị</div>
+  <div class="portal-grid-secondary">
+    <a href="/khothuoc" class="portal-card" style="--accent:#0f766e; --accent-bg:#ccfbf1; min-height:108px;">
+      <div class="portal-icon" style="width:42px; height:42px; font-size:21px;">📦</div>
+      <div class="portal-title" style="font-size:13.5px;">Quản lý Kho</div>
     </a>
-    <a href="/danhmuc" style="text-decoration:none; color:inherit; display:block; height:100%;">
-      <div class="card" style="width:100%; height:100%; min-height:108px; padding:16px 12px; margin:0; border-top:3px solid #d97706; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-        <div style="font-size:26px; margin-bottom:6px;">📚</div>
-        <div style="font-weight:600; font-size:14px; color:#b45309;">Quản lý danh mục</div>
-      </div>
+    <a href="/canbo" class="portal-card" style="--accent:#7c3aed; --accent-bg:#ede9fe; min-height:108px;">
+      <div class="portal-icon" style="width:42px; height:42px; font-size:21px;">👥</div>
+      <div class="portal-title" style="font-size:13.5px;">Cán bộ, nhân viên</div>
     </a>
-    <a href="/cauhinh" style="text-decoration:none; color:inherit; display:block; height:100%;">
-      <div class="card" style="width:100%; height:100%; min-height:108px; padding:16px 12px; margin:0; border-top:3px solid #475569; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-        <div style="font-size:26px; margin-bottom:6px;">⚙️</div>
-        <div style="font-weight:600; font-size:14px; color:#334155;">Cấu hình hệ thống</div>
-      </div>
+    <a href="/danhmuc" class="portal-card" style="--accent:#d97706; --accent-bg:#fef3c7; min-height:108px;">
+      <div class="portal-icon" style="width:42px; height:42px; font-size:21px;">📚</div>
+      <div class="portal-title" style="font-size:13.5px;">Quản lý danh mục</div>
+    </a>
+    <a href="/cauhinh" class="portal-card" style="--accent:#475569; --accent-bg:#e2e8f0; min-height:108px;">
+      <div class="portal-icon" style="width:42px; height:42px; font-size:21px;">⚙️</div>
+      <div class="portal-title" style="font-size:13.5px;">Cấu hình hệ thống</div>
     </a>
   </div>
 </div>
